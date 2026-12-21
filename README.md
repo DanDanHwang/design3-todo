@@ -1,2 +1,50 @@
-# design3-todo
-설계3그룹 「함께 쓰는 할 일 목록」 웹 공동작업판 — Supabase 실시간 DB + GitHub Pages
+# 함께 쓰는 할 일 목록 — 웹 공동작업판
+
+설계3그룹의 Claude 아티팩트 「함께 쓰는 할 일 목록」을 누구나 웹 링크로 열어 실시간으로 함께 쓸 수 있게 옮긴 버전입니다.
+
+- **웹 주소**: https://dandanhwang.github.io/design3-todo/
+- **원본**: Claude 아티팩트 `함께 쓰는 할 일 목록` (프로젝트: 설계3그룹) → `work/claude-pm-tool/artifact-export.html`
+- **구성**: 단일 파일 `index.html` (HTML + CSS + 바닐라 JS) + Supabase 무료 실시간 DB, GitHub Pages로 배포.
+
+## 팀원 사용법
+
+1. 링크를 연 뒤 **본인 이름을 선택**합니다. 한 번 선택하면 그 브라우저에 기억됩니다(다른 기기에서 다시 선택하려면 관리자에게 연결 해제 요청).
+2. 목록에 본인 이름이 없으면 "새로 등록하고 시작"으로 이름·이메일을 추가합니다.
+3. 링크를 연 팀원 모두가 같은 목록을 실시간으로 보고 편집합니다.
+4. 🔒 **개인 일정**은 본인 이름으로 들어왔을 때만 "📋 내 일정" 탭에 표시됩니다.
+
+## 수정·업데이트 방법
+
+### UI만 바꾸고 싶을 때 (Claude에서 수정한 뒤 덮어쓰기)
+
+1. Claude에서 아티팩트 UI를 고친 뒤 **내보내기 → HTML**로 사본을 받습니다.
+2. 사본(원본은 `claude.use('db')` / `claude.use('user')` 사용)를 웹판으로 바꾸려면 다음 중 하나를 합니다.
+   - **자동**: `python3 build_web.py <새 사본.html>` — 이 저장소 밖 작업 폴더의 변환 스크립트(`work/claude-pm-tool/web/build_web.py`)가 `index.html`을 다시 만들어 줍니다.
+   - **수동**: 새 사본에서 아래 부분만 이 `index.html`과 똑같이 맞춥니다.
+     - `<head>`의 Supabase CDN 한 줄: `<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>`
+     - `<script>` 맨 위의 **🔧 1) Supabase 연결 설정** + **🔌 2) Supabase 어댑터** 주석 블록
+     - 상태 변수 줄(`loaded`, `ME_ID` 추가), `const P=...`, `APP_URL`, `resolveMe()`(+`ensurePersonalSub`), 초기화 IIFE, 할 일 등록의 `tk`(scope/owner_member_id), 안내 문구
+3. GitHub 저장소에서 `index.html` → **Add file → Upload files** → Commit. 1~2분 안에 Pages 주소에 반영됩니다.
+
+### Claude 계정 없이도 동작하도록 바뀐 점
+
+- `claude.use('db')` → Supabase 테이블(`members`, `projects`, `tasks`) + Realtime(`postgres_changes`) 구독
+- `claude.use('user')` → 브라우저 기기 ID(`localStorage.todo-uid`)로 이름 선택을 기억, 관리자는 `members.is_admin`
+- 개인 일정: `tasks` 테이블의 `scope='personal'` + `owner_member_id`
+- "권한" 안내 문구는 공개 링크용 문구로 정리
+
+## Supabase 연결 정보
+
+| 항목 | 값 |
+|---|---|
+| Project URL | `https://gcuyevtxqvoqvhbyxxgk.supabase.co` |
+| 클라이언트 키(공개) | `sb_publishable_MBjccTPeMLVbZTPEIRVULw_rub1YHZh` (index.html의 `SUPABASE_ANON_KEY`, 구 anon 키의 후속) |
+| 리전 / 플랜 | Northeast Asia (Seoul) `ap-northeast-2` / Free |
+| 테이블 | `members`, `projects`, `tasks` |
+| 스키마 | [`supabase/schema.sql`](supabase/schema.sql) |
+
+## 주의 (공개 링크)
+
+- 링크를 아는 사람은 누구나 읽고 쓸 수 있는 공개 협업 도구입니다. 민감한 개인정보는 올리지 마세요.
+- 개인 일정(`scope='personal'`)은 **화면에서** 본인에게만 보이도록 거른 것이며, DB 수준에서는 공개 링크 사용자가 읽을 수 있습니다.
+- `service_role` 키와 DB 비밀번호는 절대 이 저장소나 `index.html`에 넣지 마세요.
