@@ -2,7 +2,9 @@
 -- 「함께 쓰는 할 일 목록」 Supabase 스키마 (design3-todo)
 -- Supabase Dashboard > SQL Editor 에서 이 파일 전체를 실행하면 됩니다.
 -- 테이블: members / projects / tasks (+ RLS, Realtime, 초기 데이터 시드)
--- =====================================================================-- 0) 처음부터 다시 만들 때를 위한 정리
+-- =====================================================================
+
+-- 0) 처음부터 다시 만들 때를 위한 정리
 drop table if exists tasks cascade;
 drop table if exists projects cascade;
 drop table if exists members cascade;
@@ -46,6 +48,7 @@ create table tasks (
   due text default '',                     -- 'YYYY-MM-DD' 또는 ''
   done boolean not null default false,
   done_at text default '',                 -- 'YYYY-MM-DD' 또는 ''
+  done_by jsonb not null default '{}'::jsonb, -- 담당자별 개인 완료 맵 {이름:'YYYY-MM-DD'} (여러 담당자·비반복 할 일)
   log jsonb not null default '[]'::jsonb,  -- 반복 완료 날짜 목록
   imp boolean not null default false,
   comments jsonb not null default '[]'::jsonb, -- [{by,text,ts,done}]
@@ -106,5 +109,3 @@ insert into tasks (scope, project_code, content, who_name, team, by_name, repeat
 
 -- 8) PostgREST 스키마 캐시 갱신
 notify pgrst, 'reload schema';
-
-
