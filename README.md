@@ -3,7 +3,8 @@
 설계3그룹의 Claude 아티팩트 「함께 쓰는 할 일 목록」을 누구나 웹 링크로 열어 실시간으로 함께 쓸 수 있게 옮긴 버전입니다.
 
 - **웹 주소**: https://dandanhwang.github.io/design3-todo/
-- **원본**: Claude 아티팩트 `함께 쓰는 할 일 목록` (프로젝트: 설계3그룹) → `work/claude-pm-tool/artifact-export.html`
+- **저장소**: https://github.com/DanDanHwang/design3-todo
+- **원본**: Claude 아티팩트 `함께 쓰는 할 일 목록` (프로젝트: 설계3그룹) → 작업 폴더 `work/claude-pm-tool/artifact-export.html`
 - **구성**: 단일 파일 `index.html` (HTML + CSS + 바닐라 JS) + Supabase 무료 실시간 DB, GitHub Pages로 배포.
 
 ## 팀원 사용법
@@ -19,7 +20,7 @@
 
 1. Claude에서 아티팩트 UI를 고친 뒤 **내보내기 → HTML**로 사본을 받습니다.
 2. 사본(원본은 `claude.use('db')` / `claude.use('user')` 사용)를 웹판으로 바꾸려면 다음 중 하나를 합니다.
-   - **자동**: `python3 build_web.py <새 사본.html>` — 이 저장소 밖 작업 폴더의 변환 스크립트(`work/claude-pm-tool/web/build_web.py`)가 `index.html`을 다시 만들어 줍니다.
+   - **자동(작업 PC)**: `python3 build_web.py <새 사본.html>` — Pickle 작업 폴더(`work/claude-pm-tool/web/build_web.py`)의 변환 스크립트가 `index.html`을 다시 만들어 줍니다.
    - **수동**: 새 사본에서 아래 부분만 이 `index.html`과 똑같이 맞춥니다.
      - `<head>`의 Supabase CDN 한 줄: `<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>`
      - `<script>` 맨 위의 **🔧 1) Supabase 연결 설정** + **🔌 2) Supabase 어댑터** 주석 블록
