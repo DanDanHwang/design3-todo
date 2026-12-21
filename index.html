@@ -175,7 +175,7 @@ const sb = (window.supabase && typeof window.supabase.createClient === 'function
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const PK = { members: 'id', projects: 'code', tasks: 'id' };
-const TASK_COLS = { projectCode: 'project_code', text: 'content', who: 'who_name', team: 'team', by: 'by_name', repeat: 'repeat_kind', due: 'due', done: 'done', doneAt: 'done_at', log: 'log', imp: 'imp', comments: 'comments', edits: 'edits', modifiedAt: 'modified_at', deleted: 'deleted', deletedAt: 'deleted_at', deletedBy: 'deleted_by', ts: 'ts', scope: 'scope', owner_member_id: 'owner_member_id' };
+const TASK_COLS = { projectCode: 'project_code', text: 'content', who: 'who_name', team: 'team', by: 'by_name', repeat: 'repeat_kind', due: 'due', done: 'done', doneAt: 'done_at', doneBy: 'done_by', log: 'log', imp: 'imp', comments: 'comments', edits: 'edits', modifiedAt: 'modified_at', deleted: 'deleted', deletedAt: 'deleted_at', deletedBy: 'deleted_by', ts: 'ts', scope: 'scope', owner_member_id: 'owner_member_id' };
 const PROJECT_COLS = { code: 'code', name: 'name', manager: 'manager', start: 'start_date', end: 'end_date', status: 'status', note: 'note', prev: 'prev', ts: 'ts' };
 const MEMBER_COLS = { name: 'name', email: 'email', uid: 'uid', is_admin: 'is_admin', ts: 'ts' };
 
@@ -190,6 +190,7 @@ function fromRow(table, r) {
     id: r.id, _pri: r.scope === 'personal', scope: r.scope || 'shared', owner_member_id: r.owner_member_id || null,
     projectCode: r.project_code || '', text: r.content || '', who: r.who_name || '', team: Array.isArray(r.team) ? r.team : [],
     by: r.by_name || '', repeat: r.repeat_kind || 'none', due: r.due || '', done: !!r.done, doneAt: r.done_at || '',
+    doneBy: (r.done_by && typeof r.done_by === 'object' && !Array.isArray(r.done_by)) ? r.done_by : {},
     log: Array.isArray(r.log) ? r.log : [], imp: !!r.imp, comments: Array.isArray(r.comments) ? r.comments : [],
     edits: Array.isArray(r.edits) ? r.edits : [], modifiedAt: r.modified_at || null, deleted: !!r.deleted,
     deletedAt: r.deleted_at || 0, deletedBy: r.deleted_by || '', ts: r.ts || 0
@@ -259,6 +260,14 @@ function makeDoc(table, id) {
     async update(obj) {
       const row = toRow(table, obj);
       if (!Object.keys(row).length) return;
+      // done_by(담당자별 개인 완료 맵)는 한 사람의 변경이 다른 사람의 완료 기록을 덮어쓰지 않도록 기존 맵에 합쳐서 저장합니다.
+      if (table === 'tasks' && row.done_by && typeof row.done_by === 'object') {
+        const { data: cur, error: rerr } = await sb.from('tasks').select('done_by').eq('id', id).maybeSingle();
+        if (rerr) throw rerr;
+        const merged = { ...((cur && cur.done_by && typeof cur.done_by === 'object') ? cur.done_by : {}) };
+        Object.entries(row.done_by).forEach(([k, v]) => { if (v) merged[k] = v; else delete merged[k]; });
+        row.done_by = merged;
+      }
       const { error } = await sb.from(table).update(row).eq(PK[table], id);
       if (error) throw error;
       _notify(table);
@@ -309,13 +318,17 @@ const pByCode=()=>Object.fromEntries(projects.map(p=>[p.code,p]));
 
 function itemEl(i,today){
   const rep=i.repeat||'none', log=i.log||[];
+  const tm0=i.team&&i.team.length?i.team:[i.who],multi=!i._pri&&tm0.length>1&&rep==='none',dby=i.doneBy||{};
+  const doneCount=multi?tm0.filter(n=>dby[n]).length:0,myDone=multi&&!!dby[ME],mineDone=multi&&tm0.includes(ME)&&myDone&&!i.done;
   const cur=rep==='none'?null:keys(rep,1)[0];
   const checked=rep==='none'?!!i.done:log.includes(cur);
-  const over=rep==='none'&&!i.done&&i.due&&i.due<today;
+  const over=rep==='none'&&!i.done&&!mineDone&&i.due&&i.due<today;
   const li=document.createElement('li');
-  li.className=(checked?'done ':'')+(over?'overdue':'')+(i.imp?' imp':'');
-  const cb=document.createElement('input');cb.type='checkbox';cb.checked=checked;
+  li.className=(checked||mineDone?'done ':'')+(over?'overdue':'')+(i.imp?' imp':'');
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=checked;cb.disabled=multi&&!(i.by===ME||isAdmin);
   cb.onchange=()=>{
+    if(multi&&cb.checked&&doneCount<tm0.length&&pendFinal!==i.id){cb.checked=false;pendFinal=i.id;alert2('아직 '+(tm0.length-doneCount)+'명이 완료하지 않았어요. 그래도 최종 완료하려면 한 번 더 눌러 주세요.');setTimeout(()=>{if(pendFinal===i.id)pendFinal=null},6000);return}
+    pendFinal=null;
     if(cb.checked){open.add(i.id);focusId=i.id;justDone.add(i.id)}else justDone.delete(i.id);
     const ref=db.doc(P(i));
     const p=rep==='none'?ref.update({done:cb.checked,doneAt:cb.checked?today:''})
@@ -327,6 +340,7 @@ function itemEl(i,today){
   const tm=i.team&&i.team.length?i.team:[i.who];
   if(i.by&&!(tm.length===1&&tm[0]===i.by)){const f=document.createElement('div');f.className='meta';f.textContent=tm.length>1?'✉ '+i.by+'님 부여 · 담당 '+tm.length+'명: '+tm.join(', '):'✉ '+i.by+'님 → '+tm[0]+'님';mid.appendChild(f)}
   if(i.modifiedAt){const md=document.createElement('div');md.className='meta';const m2=new Date(i.modifiedAt),le=(i.edits||[]).slice(-1)[0];md.textContent='✎ 수정 '+pad(m2.getMonth()+1)+'-'+pad(m2.getDate())+' '+pad(m2.getHours())+':'+pad(m2.getMinutes())+(le?' · '+le.by:'');mid.appendChild(md)}
+  if(multi){const pl=document.createElement('div');pl.className='meta';pl.textContent='👥 개인 완료 '+doneCount+'/'+tm0.length+' : '+tm0.map(n=>(dby[n]?'✔':'☐')+n).join('  ')+(doneCount===tm0.length&&!i.done?'  → 모두 완료! 최종 완료를 처리하세요':'');mid.appendChild(pl)}
   const cms=i.comments||[];
   if(cms.length){const lc=cms[cms.length-1],pv=document.createElement('div');pv.className='meta';pv.textContent='💬 '+lc.by+': '+lc.text;mid.appendChild(pv)}
   if(rep!=='none'){
@@ -343,10 +357,23 @@ function itemEl(i,today){
   li.append(cb,sb,mid,w);
   if(rep!=='none'){const r=document.createElement('span');r.className='rb';r.textContent=rl(rep);li.appendChild(r)}
   else if(i.due&&!checked){const dt=document.createElement('span');dt.className='dt';dt.textContent=(over?'⚠ 기한 지남 ':'~ ')+i.due;li.appendChild(dt)}
+  if(mineDone){const mo=document.createElement('span');mo.className='ok';mo.textContent='✔ 내 완료';li.appendChild(mo)}
   if(checked){const ok=document.createElement('span');ok.className='ok';
     ok.textContent='✔ 완료'+(rep==='none'&&i.doneAt?' '+i.doneAt.slice(5):rep==='daily'?' (오늘)':rep==='weekly'?' (이번 주)':'');li.appendChild(ok)}
   const fb=document.createElement('button');fb.className='fin'+(checked?' undo':'');fb.textContent=checked?'↩ 완료 취소':'✔ 완료';
-  fb.onclick=()=>{cb.checked=!cb.checked;cb.onchange()};li.appendChild(fb);
+  fb.onclick=()=>{cb.checked=!cb.checked;cb.onchange()};
+  if(multi){
+    fb.textContent=checked?'↩ 최종 완료 취소':'🏁 최종 완료';
+    if(i.by===ME||isAdmin)li.appendChild(fb);
+    if(tm0.includes(ME)){
+      const mb2=document.createElement('button');mb2.className='fin'+(myDone?' undo':'');mb2.textContent=myDone?'↩ 내 완료 취소':'✔ 내 완료';
+      mb2.onclick=()=>{
+        if(!myDone){open.add(i.id);focusId=i.id;justDone.add(i.id)}
+        db.doc(P(i)).update({doneBy:{[ME]:myDone?'':ds(new Date())}}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+      };
+      li.appendChild(mb2);
+    }
+  }else li.appendChild(fb);
   if(!i._pri){const mb=document.createElement('button');mb.className='del';mb.textContent='✉';mb.title='담당자에게 메일 알림';mb.onclick=()=>showMail(i,'할 일 알림');li.appendChild(mb)}
   const eb=document.createElement('button');eb.className='del';eb.textContent='✎';eb.title='수정';
   eb.onclick=()=>{editTask=editTask===i.id?null:i.id;render()};li.appendChild(eb);
@@ -447,7 +474,7 @@ function itemEl(i,today){
     no.onclick=()=>{pendDel=null;render()};
     rw.append(y,no);cf.append(q,rw);li.appendChild(cf);
   }
-  return {li,checked,imp:!!i.imp};
+  return {li,checked:checked||mineDone,imp:!!i.imp};
 }
 
 function renderProjects(){
@@ -532,10 +559,11 @@ function inPeriod(i){
 }
 $('per').onchange=()=>{$('cust').hidden=$('per').value!=='custom';render()};
 $('pf').onchange=render;$('pt').onchange=render;$('odc').onchange=render;$('onlyimp').onchange=render;$('incdone').onchange=render;
+function mineOnlyF(i){const t=i.team||[];return !i.done&&!i._pri&&t.length>1&&t.includes(ME)&&!!(i.doneBy&&i.doneBy[ME])}
 function renderDone(){
   const src=tab==='mine'?[...items.filter(i=>i.who===ME||i.by===ME||(i.team||[]).includes(ME)),...pitems]:items;
   const fl=tab==='mine'?'전체':filter,map=pByCode();
-  const dn=src.filter(i=>!i.deleted&&(i.repeat||'none')==='none'&&i.done&&(fl==='전체'||i.who===fl||i.by===fl||(i.team||[]).includes(fl))&&(!projFilter||i.projectCode===projFilter)).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));
+  const dn=src.filter(i=>!i.deleted&&(i.repeat||'none')==='none'&&(i.done||mineOnlyF(i))&&(fl==='전체'||i.who===fl||i.by===fl||(i.team||[]).includes(fl))&&(!projFilter||i.projectCode===projFilter)).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));
   $('dc').textContent=dn.length;
   const box=$('dl');box.textContent='';
   if(!dn.length){const e=document.createElement('div');e.className='cmi';e.textContent='완료된 일이 아직 없어요.';box.appendChild(e);return}
@@ -544,9 +572,9 @@ function renderDone(){
     const tx=document.createElement('div');tx.className='mid';tx.style.whiteSpace='pre-wrap';
     const pj=i.projectCode&&map[i.projectCode]?pLabel(map[i.projectCode]):(i._pri?'🔒 개인 일정':(i.project||'기타'));
     const lc=(i.comments||[]).slice(-1)[0];
-    tx.textContent='['+pj+'] '+i.text+' · '+(i._pri?'🔒 나만 보기':'담당 '+(i.team&&i.team.length?i.team.join(', '):i.who))+' · ✔ '+(i.doneAt||'완료')+(lc?'\n💬 '+lc.by+': '+lc.text:'');
+    tx.textContent='['+pj+'] '+i.text+' · '+(i._pri?'🔒 나만 보기':'담당 '+(i.team&&i.team.length?i.team.join(', '):i.who))+' · '+(i.done?'✔ '+(i.doneAt||'완료'):'✔ 내 완료 (최종 완료 대기)')+(lc?'\n💬 '+lc.by+': '+lc.text:'');
     const bt=document.createElement('button');bt.textContent='↩ 되돌리기';
-    bt.onclick=()=>db.doc(P(i)).update({done:false,doneAt:''}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+    bt.onclick=()=>db.doc(P(i)).update(i.done?{done:false,doneAt:''}:{doneBy:{[ME]:''}}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
     r.append(tx,bt);box.appendChild(r);
   });
 }

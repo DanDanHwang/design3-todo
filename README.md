@@ -32,6 +32,7 @@
 - `claude.use('db')` → Supabase 테이블(`members`, `projects`, `tasks`) + Realtime(`postgres_changes`) 구독
 - `claude.use('user')` → 브라우저 기기 ID(`localStorage.todo-uid`)로 이름 선택을 기억, 관리자는 `members.is_admin`
 - 개인 일정: `tasks` 테이블의 `scope='personal'` + `owner_member_id`
+- 담당자별 개인 완료(2026-12-21 v2): `tasks.done_by` jsonb 맵 `{이름:'YYYY-MM-DD'}` — 어댑터가 기존 맵에 합쳐 저장(다른 사람의 완료를 덮어쓰지 않음)
 - "권한" 안내 문구는 공개 링크용 문구로 정리
 
 ## Supabase 연결 정보
@@ -42,7 +43,7 @@
 | 클라이언트 키(공개) | `sb_publishable_MBjccTPeMLVbZTPEIRVULw_rub1YHZh` (index.html의 `SUPABASE_ANON_KEY`, 구 anon 키의 후속) |
 | 리전 / 플랜 | Northeast Asia (Seoul) `ap-northeast-2` / Free |
 | 테이블 | `members`, `projects`, `tasks` |
-| 스키마 | [`supabase/schema.sql`](supabase/schema.sql) |
+| 스키마 | [`supabase/schema.sql`](supabase/schema.sql) (기존 DB에는 `alter table public.tasks add column if not exists done_by jsonb not null default '{}'::jsonb;` 적용됨) |
 
 ## 주의 (공개 링크)
 
