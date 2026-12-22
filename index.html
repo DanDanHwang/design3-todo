@@ -104,15 +104,21 @@ li.flash{outline:3px solid var(--acc);outline-offset:2px}
 #fuf{display:grid;gap:6px}
 .fus{margin-top:2px}
 .fus .srow{color:var(--sub)}
-.fus .ftx,#ful .ftx{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.fus .ftx,.ful .ftx{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
 .fbt{font-size:13px;padding:6px 12px}
 .fbt.na{background:var(--gray);color:var(--text)}
 .subs .sdt input[type=number],.sdt input[type=number]{width:72px;flex:0 1 72px}
-#ful .srow{padding:8px 0}
+.ful .srow{padding:8px 0}
+.ful{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:6px}
+.ful summary{font-size:14px;color:var(--sub);padding:4px 0}
+.ful summary .late{color:#e5383b}
+#pview .ful{margin:0}
 @media (max-width:600px){.subs{padding-left:8px}}
 /* ===== 레이아웃: 좌측 사이드 패널 + 우측 메인 ===== */
-#login{max-width:520px;margin:20px auto}
-.layout{display:block}
+#ubar{float:right;display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600}
+#ubar button{background:var(--gray);color:var(--text);font-size:13px;padding:8px 12px}
+#login{clear:both;max-width:520px;margin:20px auto}
+.layout{display:block;clear:both}
 .side{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
 .side>div.card{order:0}.side>#pbox{order:1}.side>#ubox{order:2}
 .side .card{margin-bottom:0}
@@ -154,10 +160,12 @@ li input[type=checkbox]{margin:2px 0 0}
 <main>
   <h1>✅ 함께 쓰는 할 일 목록</h1>
   <p class="sub">등록된 프로젝트 코드를 골라 쓰면 오타 없이 한곳에 모여요.</p>
+  <div id="ubar" hidden><span id="uname"></span><button type="button" id="logout">로그아웃</button></div>
 
   <div id="login" class="card" hidden>
     <b>👤 이름을 입력하고 시작하세요</b>
     <div class="cmi">처음 한 번만 입력하면 다음부터는 바로 들어옵니다. 이미 등록된 이름을 쓰면 그 이름으로 이어서 쓸 수 있어요.</div>
+    <div class="row" id="lme"></div>
     <div class="row"><input id="lnew" placeholder="내 이름" maxlength="20" list="lnames" autocomplete="off" aria-label="내 이름"><datalist id="lnames"></datalist><input id="lnewe" type="email" placeholder="이메일 (선택)" maxlength="60"><button id="lnewb">시작</button></div>
   </div>
   <div id="app" hidden>
@@ -225,7 +233,6 @@ li input[type=checkbox]{margin:2px 0 0}
   <div class="chips" id="chips"></div>
   <div id="pview" hidden></div>
   <div id="groups"></div>
-  <details class="card" id="fubox" open hidden><summary>⏳ 후속 대기 (<span id="fuc">0</span>)</summary><div id="ful"></div></details>
   <details class="card" id="donebox"><summary>✅ 완료 보관함 (<span id="dc">0</span>)</summary><div id="dl"></div></details>
   <details class="card" id="trash"><summary>🗑 휴지통 (<span id="tc">0</span>)</summary><div id="tl"></div></details>
   </section>
@@ -307,9 +314,11 @@ function makeQuery(table, filters, order) {
       return { docs: (data || []).map(r => ({ id: pkVal(table, r), data: () => fromRow(table, r) })) };
     },
     async add(obj) {
-      const { error } = await sb.from(table).insert(toRow(table, obj));
+      // v7: 원본의 add()는 새 문서 참조를 돌려주고 호출부가 ref.id 를 씁니다(새 이름 등록 후 바로 들어가기).
+      const { data, error } = await sb.from(table).insert(toRow(table, obj)).select(PK[table]).single();
       if (error) throw error;
       _notify(table);
+      return { id: data ? data[PK[table]] : null };
     },
     onSnapshot(cb, errCb) {
       if (!sb) { if (errCb) errCb(new Error('no supabase')); return { unsubscribe() {} }; }
@@ -598,7 +607,7 @@ function fusEl(i){
     box.appendChild(rw);
   });
   const nk=i.id+'/f/new';
-  if(subOpen.has(nk))box.appendChild(ed(nk,{},'추가',o=>{setFold(i.id,false);putFu(i,newSid(),{...o,st:'wait',ts:Date.now()});subOpen.delete(nk);render()},()=>{subOpen.delete(nk);render()}));
+  if(subOpen.has(nk))box.appendChild(ed(nk,{},'추가',o=>{setFold(i.id+'#f',false);putFu(i,newSid(),{...o,st:'wait',ts:Date.now()});subOpen.delete(nk);render()},()=>{subOpen.delete(nk);render()}));
   else box.appendChild(sm('＋ 후속 업무','조건이 생기면 할 일 추가 (예: PO 접수 → 구매요청)',()=>{subOpen.add(nk);render();focusSub(nk+'/cond')},'lnk'));
   return box;
 }
@@ -611,12 +620,12 @@ function goToggle(id,key){
     const at=()=>[...document.querySelectorAll('.golink')].find(b=>b.dataset.key===key),y=at()?at().getBoundingClientRect().top:null;
     const now=viewState(),{before:b,after:a}=lastGo;lastGo=null;flashId=null;
     if(JSON.stringify(now)===JSON.stringify(a)){tab=b.tab;filter=b.filter;projFilter=b.projFilter;$('per').value=b.per;$('cust').hidden=b.per!=='custom';$('onlyimp').checked=b.imp;$('incdone').checked=b.inc}
-    setFold(id,true);open.delete(id);histOpen.delete(id);justDone.delete(id);if(mailOpen===id)mailOpen=null;renderTabs();render();
+    setFold(id,true);setFold(id+'#f',true);open.delete(id);histOpen.delete(id);justDone.delete(id);if(mailOpen===id)mailOpen=null;renderTabs();render();
     const e=at();if(e&&y!==null)window.scrollBy({top:e.getBoundingClientRect().top-y,behavior:'instant'});
     return;
   }
   const before=viewState();
-  if(folded.has(id)){setFold(id,false);render()}
+  if(folded.has(id)||folded.has(id+'#f')){setFold(id,false);setFold(id+'#f',false);render()}
   lastGo=goMain(id)?{key,before,after:viewState()}:null;
 }
 function goMain(id){
@@ -639,20 +648,31 @@ function goMain(id){
 }
 let flashId=null;
 function goBtn(id,text,key){const b=document.createElement('button');b.type='button';b.className='golink';b.textContent=text;b.title='메인 임무로 이동 (다시 누르면 접기)';b.dataset.key=key;b.onclick=()=>goToggle(id,key);return b}
-function renderFu(){
-  const mine=tab==='mine',fl=mine?ME:filter,map=pByCode(),rows=[];
+const gKey=(i,map)=>i.projectCode&&map[i.projectCode]?pLabel(map[i.projectCode]):(i._pri?'🔒 개인 일정':(i.project||'기타'));
+const fuOpen=new Set(); // 후속 대기를 펼친 프로젝트
+// 지금 탭·사람·프로젝트 필터에 맞는 대기 중 후속 업무 [메인, 후속]
+function fuRows(){
+  const mine=tab==='mine',fl=mine?ME:filter,rows=[];
   (mine?[...items,...pitems]:items).filter(i=>!i.deleted&&(!projFilter||i.projectCode===projFilter)).forEach(i=>waiting(i).forEach(v=>{
     if(i._pri||fl==='전체'||involves(i,fl)||v.who===fl)rows.push([i,v]);
   }));
-  $('fuc').textContent=rows.length;$('fubox').hidden=!rows.length;
-  const box=$('ful');box.textContent='';
+  return rows;
+}
+// 한 프로젝트의 후속 대기 묶음 (처음에는 접힘)
+function fuBox(key,rows){
+  const d=document.createElement('details');d.className='ful';d.open=fuOpen.has(key);
+  d.ontoggle=()=>{d.open?fuOpen.add(key):fuOpen.delete(key)};
+  const sm=document.createElement('summary');sm.textContent='⏳ 후속 대기 ('+rows.length+')';
+  const late=rows.filter(([,v])=>fuLate(v)).length;
+  if(late){const l=document.createElement('span');l.className='late';l.textContent=' ⚠ 예상일 지남 '+late;sm.appendChild(l)}
+  d.appendChild(sm);
   rows.sort((a,b)=>(fuLate(b[1])-fuLate(a[1]))||(a[1].ts-b[1].ts)).forEach(([i,v])=>{
     const rw=document.createElement('div');rw.className='srow';
-    const tx=document.createElement('div');tx.className='ftx';tx.textContent='⏳ '+fuTxt(v);
-    const pj=map[i.projectCode]?pLabel(map[i.projectCode]):(i._pri?'🔒 개인 일정':'기타');
-    const m=document.createElement('div');m.className='meta';m.append(pj+' · ',goBtn(i.id,'메인: '+i.text,'w:'+i.id+'/'+v.id),(i.done?' (완료)':' (진행 중)')+' · 담당 '+(v.who||i.who)+(fuDays(v)?' · '+fuDays(v):''));
-    tx.appendChild(m);rw.appendChild(tx);if(v.exp)rw.appendChild(expEl(v));rw.append(...fuBtns(i,v));box.appendChild(rw);
+    const tx=document.createElement('div');tx.className='ftx';tx.textContent=fuTxt(v);
+    const m=document.createElement('div');m.className='meta';m.append(goBtn(i.id,'메인: '+i.text,'w:'+i.id+'/'+v.id),(i.done?' (완료)':' (진행 중)')+' · 담당 '+(v.who||i.who)+(fuDays(v)?' · '+fuDays(v):''));
+    tx.appendChild(m);rw.appendChild(tx);if(v.exp)rw.appendChild(expEl(v));rw.append(...fuBtns(i,v));d.appendChild(rw);
   });
+  return d;
 }
 function addFuRow(){
   const f=fuFields({},'fui',$('vis').value==='private');
@@ -712,20 +732,20 @@ function itemEl(i,today){
   };
   const mid=document.createElement('div');mid.className='mid';
   const t=document.createElement('div');t.className='t';t.textContent=i.text;mid.appendChild(t);
-  const kids=sbs.length+fupsOf(i).length,fold=kids>0&&folded.has(i.id);
+  const fps=fupsOf(i),fk=i.id+'#f',foldS=sbs.length>0&&folded.has(i.id),foldF=fps.length>0&&folded.has(fk); // 하위와 후속은 따로 접힘
   const tm=i.team&&i.team.length?i.team:[i.who];
   if(i.by&&!(tm.length===1&&tm[0]===i.by)){const f=document.createElement('div');f.className='meta';f.textContent=tm.length>1?'✉ '+i.by+'님 부여 · 담당 '+tm.length+'명: '+tm.join(', '):'✉ '+i.by+'님 → '+tm[0]+'님';mid.appendChild(f)}
   const eds=i.edits||[];
   if(eds.length){const hb=document.createElement('button');hb.type='button';hb.className='lnk hist';hb.textContent='✎ 수정 이력 '+eds.length+(histOpen.has(i.id)?' 닫기':' 보기');hb.setAttribute('aria-expanded',histOpen.has(i.id));hb.onclick=()=>{histOpen.has(i.id)?histOpen.delete(i.id):histOpen.add(i.id);render()};mid.appendChild(hb)}
   if(multi){const pl=document.createElement('div');pl.className='meta';pl.textContent='👥 개인 완료 '+doneCount+'/'+tm0.length+' : '+tm0.map(n=>(dby[n]?'✔':'☐')+n).join('  ')+(doneCount===tm0.length&&!i.done?'':'');mid.appendChild(pl)}
   if(i.from){const fr=document.createElement('div');fr.className='meta';const mm=[...items,...pitems].find(x=>x.id===i.from.id);fr.append('➡ 후속 업무 · '+(i.from.cond||'')+' 발생 · ',goBtn(i.from.id,'메인: '+(mm?mm.text:i.from.text||''),'t:'+i.id));mid.appendChild(fr)}
-  if(kids){
-    const wn=waiting(i).length,fn=fupsOf(i).length,g=document.createElement('button');g.type='button';g.className='ftg';
-    g.textContent=[sbs.length?'하위 임무 '+(sbs.length-sbLeft)+'/'+sbs.length+' 완료':'',fn?(wn?'⏳ 후속 대기 '+wn+'개':'후속 업무 '+fn+'개'):''].filter(Boolean).join(' · ');
+  const togBtn=(text,key,fold)=>{
+    const g=document.createElement('button');g.type='button';g.className='ftg';g.textContent=text;g.dataset.f=key;
     g.title=fold?'눌러서 펼치기':'눌러서 접기';g.setAttribute('aria-expanded',!fold);
-    g.onclick=()=>{setFold(i.id,!fold);render();const n=[...document.querySelectorAll('#groups li')].find(l=>l.dataset.id===i.id),b=n&&n.querySelector('.ftg');if(b)b.focus({preventScroll:true})};
-    mid.appendChild(g);
-  }
+    g.onclick=()=>{setFold(key,!fold);render();const n=[...document.querySelectorAll('#groups .ftg')].find(x=>x.dataset.f===key);if(n)n.focus({preventScroll:true})};
+    return g;
+  };
+  if(sbs.length)mid.appendChild(togBtn('하위 임무 '+(sbs.length-sbLeft)+'/'+sbs.length+' 완료',i.id,foldS));
   if(ready&&!checked&&!mineDone){const rd=document.createElement('div');rd.className='rdy';rd.textContent=canFinal(i)?'모두 완료했어요. 완료 버튼을 눌러 주세요.':'모두 완료했어요. 등록한 '+i.by+'님이 최종 완료할 수 있어요.';mid.appendChild(rd)}
   const cms=i.comments||[];
   if(cms.length){const lc=cms[cms.length-1],pv=document.createElement('div');pv.className='meta';pv.textContent='💬 '+lc.by+': '+lc.text;mid.appendChild(pv)}
@@ -772,7 +792,9 @@ function itemEl(i,today){
   d.onclick=()=>{pendDel=i.id;render()};
   li.appendChild(d);
   if(!i._pri&&mailOpen===i.id)li.appendChild(mailEl(i,'할 일 알림'));
-  if(!fold){if(sbs.length||!checked)li.appendChild(subsEl(i));li.appendChild(fusEl(i))}
+  if(!foldS&&(sbs.length||!checked))li.appendChild(subsEl(i));
+  if(fps.length){const wn=waiting(i).length,w=document.createElement('div');w.className='subs';w.appendChild(togBtn(wn?'⏳ 후속 대기 '+wn+'개':'후속 업무 '+fps.length+'개',fk,foldF));li.appendChild(w)}
+  if(!foldF)li.appendChild(fusEl(i));
   const logRow=c=>{
     const r=document.createElement('div');r.className='cmi';const dd=new Date(c.ts);
     r.textContent=c.by+' · '+pad(dd.getMonth()+1)+'-'+pad(dd.getDate())+' '+pad(dd.getHours())+':'+pad(dd.getMinutes())+(c.k==='e'?' · ✎수정':'')+(c.done?' · ✔완료':'')+'\n'+c.text;
@@ -960,7 +982,6 @@ $('per').onchange=()=>{$('cust').hidden=$('per').value!=='custom';render()};
 $('pf').onchange=render;$('pt').onchange=render;$('odc').onchange=render;$('onlyimp').onchange=render;$('incdone').onchange=render;
 function mineOnlyF(i){const t=i.team||[];return !i.done&&!i._pri&&t.length>1&&t.includes(ME)&&!!(i.doneBy&&i.doneBy[ME])&&!(allReady(i)&&canFinal(i))}
 function renderDone(){
-  renderFu();
   const src=tab==='mine'?[...items.filter(i=>involves(i,ME)),...pitems]:items;
   const fl=tab==='mine'?'전체':filter,map=pByCode();
   const dn=src.filter(i=>!i.deleted&&(i.repeat||'none')==='none'&&(i.done||mineOnlyF(i))&&(fl==='전체'||involves(i,fl))&&(!projFilter||i.projectCode===projFilter)).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));
@@ -1030,6 +1051,7 @@ function renderProjView(){
     const cn=document.createElement('div');cn.className='cmi';
     cn.textContent='진행률 '+pct+'% · 임무 '+one.length+'개 (완료 '+done+' · 진행중 '+(one.length-done)+' · 기한 지남 '+over+')'+(rec.length?' · 반복 업무 '+rec.length+'개':'')+(imp?' · ⭐ 중요 미완료 '+imp+'개':'');
     if(over)cn.style.color='#e5383b';c.appendChild(cn);
+    const fr=ts.flatMap(i=>waiting(i).map(v=>[i,v]));if(fr.length)c.appendChild(fuBox(pLabel(p),fr));
     const row=document.createElement('div');row.className='row';
     row.append(
       bt('임무 보기',()=>{projFilter=p.code;tab='shared';renderTabs();render()}),
@@ -1080,23 +1102,56 @@ function renderTabs(){
 function renderLogin(){
   const sel=$('lnames');sel.textContent='';
   members.filter(m=>!m.uid).forEach(m=>{const o=document.createElement('option');o.value=m.name;sel.appendChild(o)});
+  const box=$('lme');box.textContent='';
+  myNames().forEach(m=>{const b=document.createElement('button');b.type='button';b.textContent=m.name+'(으)로 다시 들어가기';b.onclick=()=>signIn(m.id);box.appendChild(b)});
 }
+// 로그아웃은 이 브라우저에서만 시작 화면으로 돌아가는 것. 이름과 계정의 연결은 남겨 두어 다른 계정이 그 이름을 가져갈 수 없게 함
+let signedOut=false,asId='',armed='';
+try{signedOut=localStorage.getItem('todo-out')==='1';asId=localStorage.getItem('todo-as')||''}catch(e){}
+const myNames=()=>members.filter(m=>m.uid&&m.uid===uid);
+function keepLogin(){try{localStorage.setItem('todo-out',signedOut?'1':'');localStorage.setItem('todo-as',asId)}catch(e){}}
+function signIn(id){
+  asId=id;signedOut=false;inited=false;armed='';keepLogin();
+  setSel([]);$('lnew').value='';$('lnewe').value='';
+  resolveMe();renderMembers();renderTabs();render();
+}
+function signOut(){
+  signedOut=true;armed='';keepLogin();
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  open.clear();histOpen.clear();justDone.clear();subOpen.clear();for(const k in subDraft)delete subDraft[k];
+  mailOpen=editTask=pendDel=subEdit=subDel=null;projFilter='';tab='shared';
+  $('what').value='';$('subf').textContent='';$('fuf').textContent='';$('vis').value='shared';$('vis').onchange();
+  resolveMe();renderTabs();render();window.scrollTo(0,0);
+}
+$('logout').onclick=signOut;
 // 이름을 쓰면 들어옴: 비어 있는 기존 이름이면 연결하고, 없는 이름이면 새로 등록
 async function enter(){
   const nk=x=>x.replace(/\s+/g,'').toLowerCase(),name=$('lnew').value.trim(),email=$('lnewe').value.trim();
   if(!name){alert2('이름을 입력해 주세요.');return}
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert2('이메일 형식을 확인해 주세요.');return}
-  const same=members.filter(x=>nk(x.name)===nk(name)),m=same.find(x=>!x.uid);
-  if(!m&&same.length){alert2("'"+same[0].name+"'은(는) 다른 계정이 이미 쓰고 있어요. 본인 이름이 맞다면 관리자에게 사용자 관리에서 연결 해제를 요청하고, 동명이인이면 이름을 다르게 써 주세요.");return}
-  $('lnewb').disabled=true;
-  try{if(m){await claim(m,email)}else await addMember(name,true,email)}finally{$('lnewb').disabled=false}
+  const same=members.filter(x=>nk(x.name)===nk(name)),own=same.find(x=>x.uid===uid);
+  if(own){signIn(own.id);return}
+  const m=same.find(x=>!x.uid),taken=!m&&same[0],mine=myNames();
+  if(taken&&!isAdmin){alert2("'"+taken.name+"'은(는) 다른 계정이 이미 쓰고 있어요. 본인 이름이 맞다면 관리자에게 사용자 관리에서 연결 해제를 요청하고, 동명이인이면 이름을 다르게 써 주세요.");return}
+  const key=nk(name);
+  if((taken||mine.length)&&armed!==key){
+    armed=key;setTimeout(()=>{if(armed===key)armed=''},8000);
+    alert2(taken?"'"+taken.name+"'은(는) 다른 계정이 쓰고 있어요. 관리자 권한으로 그 연결을 끊고 들어가려면 시작을 한 번 더 눌러 주세요."
+      :"이 계정은 이미 '"+mine.map(x=>x.name).join(', ')+"' 이름을 쓰고 있어요. '"+name+"'(으)로도 들어가려면 시작을 한 번 더 눌러 주세요.");
+    return;
+  }
+  armed='';$('lnewb').disabled=true;
+  try{
+    const id=(m||taken)?await claim(m||taken,email,taken?taken.uid:''):await addMember(name,true,email);
+    if(id){asId=id;signedOut=false;keepLogin();if(myNames().some(x=>x.id===id))signIn(id)}
+  }finally{$('lnewb').disabled=false}
 }
-async function claim(m,email){
+async function claim(m,email,from){
   if(!db)return;
   try{
     const ref=db.doc('members/'+m.id),snap=await ref.get();
-    if(snap.exists&&snap.data().uid){alert2('이미 다른 사람이 선택한 이름이에요.');return}
-    await ref.update(email?{uid,email}:{uid});$('msg').textContent='';
+    if(snap.exists&&(snap.data().uid||'')!==(from||'')){alert2('이미 다른 사람이 선택한 이름이에요.');return}
+    await ref.update(email?{uid,email}:{uid});$('msg').textContent='';return m.id;
   }catch(e){alert2('선택하지 못했어요. 잠시 후 다시 시도해 주세요.')}
 }
 async function addMember(name,mine,email){
@@ -1105,7 +1160,7 @@ async function addMember(name,mine,email){
   email=(email||'').trim();
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert2('이메일 형식을 확인해 주세요.');return}
   if(members.some(x=>x.name===name)){alert2('이미 있는 이름이에요.');return}
-  try{await db.collection('members').add({name,email,uid:mine?uid:'',ts:Date.now()});$('msg').textContent=''}
+  try{const ref=await db.collection('members').add({name,email,uid:mine?uid:'',ts:Date.now()});$('msg').textContent='';return ref.id}
   catch(e){alert2('사용자 등록에 실패했어요. 잠시 후 다시 시도해 주세요.')}
 }
 let projEdit=null;
@@ -1159,22 +1214,27 @@ function renderMembers(){
     ul.appendChild(s);
   });
 }
-let psubFor=null;
+let psubFor=null,psub=null;
 function ensurePersonalSub(){
   if(!ME_ID||psubFor===ME_ID)return;
   psubFor=ME_ID;
-  db.collection('tasks').where('scope','eq','personal').where('owner_member_id','eq',ME_ID).orderBy('ts','desc').onSnapshot(s=>{pitems=s.docs.map(d=>({id:d.id,_pri:true,...d.data()}));fixAlias();render()},()=>{});
+  if(psub&&psub.unsubscribe){try{psub.unsubscribe()}catch(e){}}
+  psub=db.collection('tasks').where('scope','eq','personal').where('owner_member_id','eq',ME_ID).orderBy('ts','desc').onSnapshot(s=>{pitems=s.docs.map(d=>({id:d.id,_pri:true,...d.data()}));fixAlias();render()},()=>{});
 }
 function resolveMe(){
-  const m=members.find(x=>x.uid&&x.uid===uid);
+  const my=myNames(),m=signedOut?null:my.find(x=>x.id===asId)||my[0];
+  $('ubar').hidden=!m;$('msg').hidden=!m;
   if(m){
+    $('uname').textContent='👤 '+m.name;
     ME=m.name;ME_ID=m.id;isAdmin=!!m.is_admin;$('who').value=ME;
     if(!inited){inited=true;filter=ME}
     $('login').hidden=true;$('app').hidden=false;
     ensurePersonalSub();
   }else{
-    ME='';ME_ID='';isAdmin=false;$('app').hidden=true;$('login').hidden=false;renderLogin();
-    if(!autoTried&&pname&&members.length){autoTried=true;const c=members.find(x=>!x.uid&&x.name===pname);if(c)claim(c)}
+    ME='';ME_ID='';isAdmin=false;pitems=[];psubFor=null;
+    if(psub&&psub.unsubscribe){try{psub.unsubscribe()}catch(e){}}psub=null;
+    $('app').hidden=true;$('login').hidden=false;renderLogin();
+    if(!signedOut&&!autoTried&&pname&&members.length){autoTried=true;const c=members.find(x=>!x.uid&&x.name===pname);if(c)claim(c)}
   }
 }
 $('vis').onchange=()=>{const p=$('vis').value==='private';$('amulti').hidden=p;document.querySelectorAll('#subf .sfw').forEach(w=>{w.hidden=p});[...$('fuf').children].forEach(x=>{x._who.hidden=p})};
@@ -1228,9 +1288,10 @@ function render(){
   const shown=live.filter(i=>flt==='전체'||involves(i,flt)).filter(inPeriod).filter(i=>!$('onlyimp').checked||i.imp).filter(i=>!projFilter||i.projectCode===projFilter);
   const groups={};
   shown.forEach(i=>{
-    const k=i.projectCode&&map[i.projectCode]?pLabel(map[i.projectCode]):(i._pri?'🔒 개인 일정':(i.project||'기타'));
+    const k=gKey(i,map);
     (groups[k]=groups[k]||[]).push(i);
   });
+  const fg={};fuRows().forEach(x=>{const k=gKey(x[0],map);(fg[k]=fg[k]||[]).push(x);groups[k]=groups[k]||[]});
   const today=ds(new Date());
   const ae2=document.activeElement;
   if(ae2&&ae2.classList&&ae2.classList.contains('ein'))return;
@@ -1244,8 +1305,8 @@ function render(){
     const els=groups[p].map(i=>{const r=itemEl(i,today);r.id=i.id;return r});
     els.forEach(r=>{if(r.checked)done++});
     els.sort((a,b)=>(a.checked-b.checked)||((b.imp?1:0)-(a.imp?1:0))).filter(r=>$('incdone').checked||!r.checked||justDone.has(r.id)).forEach(r=>{ul.appendChild(r.li);vis++}); // 완료된 일은 아래로
-    const sm=document.createElement('small');sm.textContent=done+' / '+els.length+' 완료';h.appendChild(sm);
-    box.append(h,ul);
+    const sm=document.createElement('small');sm.textContent=els.length?done+' / '+els.length+' 완료':'';h.appendChild(sm);
+    box.append(h,ul);if(fg[p])box.appendChild(fuBox(p,fg[p]));
   });
   renderTrash();renderDone();
   if(fk)focusSub(fk);
