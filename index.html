@@ -85,7 +85,7 @@ h2{margin:12px 0 6px}
 ul{gap:6px}
 li{padding:8px 10px;gap:6px 10px}
 .t{font-size:14px}
-#groups ul{grid-template-columns:repeat(auto-fill,minmax(min(460px,100%),1fr))}
+#groups ul{grid-template-columns:1fr}
 #pview{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:10px}
 #pview .card{margin:0}
 @media (min-width:960px){
@@ -913,7 +913,7 @@ $('add').onclick=async()=>{
   try{
     const tk={scope:priv?'personal':'shared',owner_member_id:priv?(ME_ID||null):null,imp:$('imp').checked,who:priv?by:who,team:priv?[by]:(team.length?team:[by]),by,projectCode,text,repeat,due:repeat==='none'?($('due').value||''):'',done:false,doneAt:'',log:[],ts:Date.now()};
     await db.collection('tasks').add(tk);
-    if(!priv)showMail(tk,'할 일 등록');
+    
     $('what').value='';$('due').value='';setSel([ME]);$('imp').checked=false;if(priv)tab='mine';renderTabs();render();$('msg').textContent='';
   }catch(e){alert2('등록하지 못했어요. 잠시 후 다시 시도해 주세요.')}
 };
