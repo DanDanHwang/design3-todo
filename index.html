@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>함께 쓰는 할 일 목록</title>
-<meta name="description" content="여러 사람이 등록된 프로젝트 코드를 선택해 할 일을 올리고 체크하는 공유 할 일 목록입니다. 프로젝트 코드 마스터 등록, 완료 시 회색 표시, 기한 초과 빨간색, 매일·매주 반복 체크 기록을 지원합니다. 할 일마다 코멘트를 남길 수 있고, 삭제한 할 일은 휴지통에서 복원할 수 있습니다. 로그인한 사용자 이름으로 담당자를 지정하고 나만 보는 개인 일정도 함께 관리하고, 할 일을 수정하면 수정 이력이 남고 불필요한 이력은 지울 수 있으며, 오늘·이번 주·기간별로 할 일을 걸러 볼 수 있습니다. 팀 투두 리스트와 비슷합니다.">
+<meta name="description" content="여러 사람이 등록된 프로젝트 코드를 선택해 할 일을 올리고 체크하는 공유 할 일 목록입니다. 프로젝트 코드 마스터 등록, 완료 시 회색 표시, 기한 초과 빨간색, 매일·매주 반복 체크 기록을 지원합니다. 할 일 아래에 하위 임무를 두고 하나씩 완료 체크하며, 모두 끝나면 글자색이 바뀝니다. 할 일마다 코멘트를 남길 수 있고, 삭제한 할 일은 휴지통에서 복원할 수 있습니다. 로그인한 사용자 이름으로 담당자를 지정하고 나만 보는 개인 일정도 함께 관리하고, 할 일을 수정하면 수정 이력이 남고 불필요한 이력은 지울 수 있으며, 오늘·이번 주·기간별로 할 일을 걸러 볼 수 있습니다. 팀 투두 리스트와 비슷합니다.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--sub:#6b7385;--line:#e3e6ec;--acc:#3b6ef5;--accT:#fff;--gray:#eceef2;
@@ -64,7 +64,31 @@ li.imp{border-left:4px solid #f5a524}
 .impl input{width:22px;height:22px;padding:0;accent-color:#f5a524}
 .fin{background:#2e9e5b;color:#fff;font-size:13px;padding:4px 10px;border-radius:99px;white-space:nowrap}
 .fin.undo{background:var(--gray);color:var(--text)}
+.chk{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:transparent;cursor:pointer;white-space:nowrap}
+.chk input{width:18px;height:18px;padding:0;margin:0;accent-color:#8a919f}
+.chk.on{color:var(--sub)}
 [hidden]{display:none!important}
+/* 하위 임무 */
+:root{--ok:#1f8a4c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ok:#5fd08d}}
+:root[data-theme="dark"]{--ok:#5fd08d}
+.subs{flex:1 1 100%;display:grid;gap:2px;padding-left:42px}
+.srow{display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;font-size:14px;border-top:1px dashed var(--line);padding:2px 0}
+.srow label{display:flex;gap:8px;align-items:center;flex:1 1 160px;min-width:0;min-height:32px;cursor:pointer;overflow-wrap:anywhere}
+.srow input[type=checkbox]{margin:0;accent-color:var(--ok)}
+.srow.on label{color:var(--sub);text-decoration:line-through}
+.srow .del{font-size:15px}
+.subs input.sin,.subs select.sin{padding:6px 10px;font-size:14px}
+.subs input.sin{flex:1 1 160px}
+.subs .row button{padding:6px 12px;font-size:14px}
+.lnk{background:none;color:var(--acc);font-size:13px;padding:4px 0;justify-self:start}
+li.ready{border-color:var(--ok)}
+li.ready .t,li.ready.overdue .t{color:var(--ok);font-weight:700}
+.rdy{font-size:13px;font-weight:600;color:var(--ok);margin-top:4px}
+.chk.go{background:#1f8a4c;border-color:#1f8a4c;color:#fff;font-size:16px;font-weight:700;padding:10px 18px;min-height:44px}
+.chk.go input{width:22px;height:22px}
+#subf{display:grid;gap:6px}
+@media (max-width:600px){.subs{padding-left:8px}}
 /* ===== 레이아웃: 좌측 사이드 패널 + 우측 메인 ===== */
 #login{max-width:520px;margin:20px auto}
 .layout{display:block}
@@ -148,6 +172,8 @@ li input[type=checkbox]{margin:2px 0 0}
       <select id="proj"></select>
     </div>
     <div class="row"><input id="what" placeholder="할 일을 입력하세요" maxlength="200"></div>
+    <div id="subf"></div>
+    <button type="button" id="subadd" class="lnk">＋ 하위 임무 추가</button>
     <div class="row">
       <select id="vis" title="구분"><option value="shared">👥 공유 임무</option><option value="private">🔒 개인 일정 (나만 보기)</option></select>
       <select id="rep" title="반복">
@@ -208,7 +234,7 @@ const sb = (window.supabase && typeof window.supabase.createClient === 'function
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const PK = { members: 'id', projects: 'code', tasks: 'id' };
-const TASK_COLS = { projectCode: 'project_code', text: 'content', who: 'who_name', team: 'team', by: 'by_name', repeat: 'repeat_kind', due: 'due', done: 'done', doneAt: 'done_at', doneBy: 'done_by', log: 'log', imp: 'imp', comments: 'comments', edits: 'edits', modifiedAt: 'modified_at', deleted: 'deleted', deletedAt: 'deleted_at', deletedBy: 'deleted_by', ts: 'ts', scope: 'scope', owner_member_id: 'owner_member_id' };
+const TASK_COLS = { projectCode: 'project_code', text: 'content', who: 'who_name', team: 'team', by: 'by_name', repeat: 'repeat_kind', due: 'due', done: 'done', doneAt: 'done_at', doneBy: 'done_by', subs: 'subs', log: 'log', imp: 'imp', comments: 'comments', edits: 'edits', modifiedAt: 'modified_at', deleted: 'deleted', deletedAt: 'deleted_at', deletedBy: 'deleted_by', ts: 'ts', scope: 'scope', owner_member_id: 'owner_member_id' };
 const PROJECT_COLS = { code: 'code', name: 'name', manager: 'manager', start: 'start_date', end: 'end_date', status: 'status', note: 'note', prev: 'prev', ts: 'ts' };
 const MEMBER_COLS = { name: 'name', email: 'email', uid: 'uid', is_admin: 'is_admin', ts: 'ts' };
 
@@ -224,6 +250,7 @@ function fromRow(table, r) {
     projectCode: r.project_code || '', text: r.content || '', who: r.who_name || '', team: Array.isArray(r.team) ? r.team : [],
     by: r.by_name || '', repeat: r.repeat_kind || 'none', due: r.due || '', done: !!r.done, doneAt: r.done_at || '',
     doneBy: (r.done_by && typeof r.done_by === 'object' && !Array.isArray(r.done_by)) ? r.done_by : {},
+    subs: (r.subs && typeof r.subs === 'object' && !Array.isArray(r.subs)) ? r.subs : {},
     log: Array.isArray(r.log) ? r.log : [], imp: !!r.imp, comments: Array.isArray(r.comments) ? r.comments : [],
     edits: Array.isArray(r.edits) ? r.edits : [], modifiedAt: r.modified_at || null, deleted: !!r.deleted,
     deletedAt: r.deleted_at || 0, deletedBy: r.deleted_by || '', ts: r.ts || 0
@@ -293,13 +320,26 @@ function makeDoc(table, id) {
     async update(obj) {
       const row = toRow(table, obj);
       if (!Object.keys(row).length) return;
-      // done_by(담당자별 개인 완료 맵)는 한 사람의 변경이 다른 사람의 완료 기록을 덮어쓰지 않도록 기존 맵에 합쳐서 저장합니다.
-      if (table === 'tasks' && row.done_by && typeof row.done_by === 'object') {
-        const { data: cur, error: rerr } = await sb.from('tasks').select('done_by').eq('id', id).maybeSingle();
+      // done_by(담당자별 개인 완료 맵)와 subs(하위 임무 맵)는 기존 맵에 합쳐서 저장해
+      // 다른 사람의 완료 기록·다른 하위 임무를 덮어쓰지 않습니다.
+      // (원본 Claude DB의 update는 맵 필드를 하위 키 단위로 병합 — subs 안의 항목은 필드 단위로 합침)
+      if (table === 'tasks' && ((row.done_by && typeof row.done_by === 'object') || (row.subs && typeof row.subs === 'object'))) {
+        const cols = [row.done_by ? 'done_by' : null, row.subs ? 'subs' : null].filter(Boolean).join(',');
+        const { data: cur, error: rerr } = await sb.from('tasks').select(cols).eq('id', id).maybeSingle();
         if (rerr) throw rerr;
-        const merged = { ...((cur && cur.done_by && typeof cur.done_by === 'object') ? cur.done_by : {}) };
-        Object.entries(row.done_by).forEach(([k, v]) => { if (v) merged[k] = v; else delete merged[k]; });
-        row.done_by = merged;
+        if (row.done_by && typeof row.done_by === 'object') {
+          const merged = { ...((cur && cur.done_by && typeof cur.done_by === 'object') ? cur.done_by : {}) };
+          Object.entries(row.done_by).forEach(([k, v]) => { if (v) merged[k] = v; else delete merged[k]; });
+          row.done_by = merged;
+        }
+        if (row.subs && typeof row.subs === 'object') {
+          const merged = { ...((cur && cur.subs && typeof cur.subs === 'object') ? cur.subs : {}) };
+          Object.entries(row.subs).forEach(([k, v]) => {
+            const prev = (merged[k] && typeof merged[k] === 'object') ? merged[k] : {};
+            merged[k] = { ...prev, ...((v && typeof v === 'object') ? v : {}) };
+          });
+          row.subs = merged;
+        }
       }
       const { error } = await sb.from(table).update(row).eq(PK[table], id);
       if (error) throw error;
@@ -349,18 +389,93 @@ function alert2(s){
 const pLabel=p=>'['+p.code+'] '+p.name;
 const pByCode=()=>Object.fromEntries(projects.map(p=>[p.code,p]));
 
+// 하위 임무는 할 일 문서의 subs 맵에 저장: 여러 명이 동시에 체크해도 서로 덮어쓰지 않음
+const subDraft={};let subOpen=new Set(),subEdit=null,subDel=null;
+const subsOf=i=>Object.entries(i.subs||{}).filter(([,v])=>v&&!v.del).map(([id,v])=>({id,...v})).sort((a,b)=>(a.ts-b.ts)||a.id.localeCompare(b.id));
+const subDone=(i,v)=>{const rep=i.repeat||'none';return !!v.done&&(rep==='none'||v.key===keys(rep,1)[0])};
+const newSid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const involves=(i,n)=>i.who===n||i.by===n||(i.team||[]).includes(n)||subsOf(i).some(v=>v.who===n);
+const canFinal=i=>i._pri||!(i.team&&i.team.length>1)||(i.repeat||'none')!=='none'||i.by===ME||isAdmin;
+// 하위 임무가 있으면 모두 체크됐을 때, 없으면 담당자 전원이 '내 완료'했을 때
+function allReady(i){
+  const sb=subsOf(i);if(sb.length)return sb.every(v=>subDone(i,v));
+  const t=i.team||[];return !i._pri&&(i.repeat||'none')==='none'&&t.length>1&&t.every(n=>i.doneBy&&i.doneBy[n]);
+}
+function whoSel(val){
+  const s=document.createElement('select');s.className='sin';s.title='하위 임무 담당자';
+  const o0=document.createElement('option');o0.value='';o0.textContent='담당자 없음';s.appendChild(o0);
+  [...new Set([...members.map(m=>m.name),val].filter(Boolean))].forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;s.appendChild(o)});
+  s.value=val||'';return s;
+}
+function subsEl(i){
+  const box=document.createElement('div');box.className='subs';
+  const put=(sid,v,msg)=>db.doc(P(i)).update({subs:{[sid]:v}}).catch(()=>{alert2(msg||'저장하지 못했어요. 잠시 후 다시 시도해 주세요.');render()});
+  const sm=(t,title,fn,cls)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=title;b.className=cls||'del';b.onclick=fn;return b};
+  const line=(key,val,who,ok,save,cancel)=>{
+    const d=subDraft[key]||(subDraft[key]={text:val,who});
+    const rw=document.createElement('div');rw.className='row';
+    const t=document.createElement('input');t.className='sin';t.dataset.k=key;t.maxLength=200;t.placeholder='하위 임무를 입력하세요';t.value=d.text;t.oninput=()=>{d.text=t.value};
+    const go=()=>{const x=t.value.trim();if(!x){alert2('하위 임무를 입력해 주세요.');return}t.value='';delete subDraft[key];save(x,d.who)};
+    t.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();go()}};
+    rw.appendChild(t);
+    if(!i._pri){const w=whoSel(d.who);w.onchange=()=>{d.who=w.value};rw.appendChild(w)}
+    const y=document.createElement('button');y.type='button';y.textContent=ok;y.onclick=go;
+    const n=document.createElement('button');n.type='button';n.textContent='닫기';n.style.cssText='background:var(--gray);color:var(--text)';n.onclick=()=>{delete subDraft[key];cancel()};
+    rw.append(y,n);return rw;
+  };
+  subsOf(i).forEach(v=>{
+    const k=i.id+'/'+v.id,on=subDone(i,v);
+    if(subEdit===k){box.appendChild(line(k,v.text,v.who||'','저장',(text,who)=>{subEdit=null;put(v.id,{text,who});render()},()=>{subEdit=null;render()}));return}
+    const rw=document.createElement('div');rw.className='srow'+(on?' on':'');
+    const lb=document.createElement('label'),c=document.createElement('input'),tx=document.createElement('span');
+    c.type='checkbox';c.checked=on;tx.textContent=v.text;
+    c.onchange=()=>put(v.id,c.checked?{done:true,doneBy:ME,doneAt:ds(new Date()),key:(i.repeat||'none')==='none'?'':keys(i.repeat,1)[0]}:{done:false,doneBy:'',doneAt:'',key:''});
+    lb.append(c,tx);rw.appendChild(lb);
+    if(v.who){const w=document.createElement('span');w.className='who';w.textContent='👤 '+v.who;rw.appendChild(w)}
+    if(on){const o=document.createElement('span');o.className='dt';o.textContent='✔ '+(v.doneBy||'')+' '+(v.doneAt||'').slice(5);rw.appendChild(o)}
+    rw.append(sm('✎','하위 임무 수정',()=>{subEdit=k;subDel=null;render();focusSub(k)}));
+    const x=sm(subDel===k?'정말 삭제':'×','하위 임무 삭제',()=>{
+      if(subDel===k){subDel=null;put(v.id,{del:true},'삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+      else{subDel=k;render();setTimeout(()=>{if(subDel===k){subDel=null;render()}},4000)}
+    });
+    if(subDel===k)x.style.cssText='color:#e5383b;font-size:13px';
+    rw.appendChild(x);box.appendChild(rw);
+  });
+  if(subOpen.has(i.id)){
+    const k=i.id+'/new';
+    box.appendChild(line(k,'','','추가',(text,who)=>{put(newSid(),{text,who,done:false,ts:Date.now()},'등록하지 못했어요. 잠시 후 다시 시도해 주세요.');render();focusSub(k)},()=>{subOpen.delete(i.id);render()}));
+  }else if(!i.done)box.appendChild(sm('＋ 하위 임무','하위 임무 추가',()=>{subOpen.add(i.id);render();focusSub(i.id+'/new')},'lnk'));
+  return box;
+}
+function focusSub(k){const e=[...document.querySelectorAll('#groups .sin')].find(x=>x.dataset.k===k);if(e)e.focus()}
+function addSubRow(){
+  const rw=document.createElement('div');rw.className='row';
+  const t=document.createElement('input');t.maxLength=200;t.placeholder='└ 하위 임무';t.className='sft';
+  const w=whoSel('');w.className='sfw';w.hidden=$('vis').value==='private';
+  const x=document.createElement('button');x.type='button';x.textContent='하위 임무 빼기';x.style.cssText='background:var(--gray);color:var(--text);padding:4px 10px;font-size:13px';x.onclick=()=>rw.remove();
+  t.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(t.value.trim())addSubRow()}};
+  rw.append(t,w,x);$('subf').appendChild(rw);t.focus();
+}
+$('subadd').onclick=addSubRow;
+function formSubs(priv){
+  const out={},now=Date.now();
+  [...$('subf').children].forEach((rw,n)=>{const text=rw.querySelector('.sft').value.trim();if(text)out[newSid()+n]={text,who:priv?'':rw.querySelector('.sfw').value,done:false,ts:now+n}});
+  return out;
+}
+
 function itemEl(i,today){
   const rep=i.repeat||'none', log=i.log||[];
   const tm0=i.team&&i.team.length?i.team:[i.who],multi=!i._pri&&tm0.length>1&&rep==='none',dby=i.doneBy||{};
-  const doneCount=multi?tm0.filter(n=>dby[n]).length:0,myDone=multi&&!!dby[ME],mineDone=multi&&tm0.includes(ME)&&myDone&&!i.done;
+  const doneCount=multi?tm0.filter(n=>dby[n]).length:0,myDone=multi&&!!dby[ME],ready=!i.done&&allReady(i),mineDone=multi&&tm0.includes(ME)&&myDone&&!i.done&&!(ready&&canFinal(i));
+  const sbs=subsOf(i),sbLeft=sbs.filter(v=>!subDone(i,v)).length;
   const cur=rep==='none'?null:keys(rep,1)[0];
   const checked=rep==='none'?!!i.done:log.includes(cur);
   const over=rep==='none'&&!i.done&&!mineDone&&i.due&&i.due<today;
   const li=document.createElement('li');
-  li.className=(checked||mineDone?'done ':'')+(over?'overdue':'')+(i.imp?' imp':'');
-  const cb=document.createElement('input');cb.type='checkbox';cb.checked=checked;cb.disabled=multi&&!(i.by===ME||isAdmin);
+  li.className=(checked||mineDone?'done ':'')+(over?'overdue':'')+(i.imp?' imp':'')+(ready&&!checked&&!mineDone?' ready':'');
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=checked;cb.disabled=multi&&!(i.by===ME||isAdmin);cb.style.display='none';
   cb.onchange=()=>{
-    if(multi&&cb.checked&&doneCount<tm0.length&&pendFinal!==i.id){cb.checked=false;pendFinal=i.id;alert2('아직 '+(tm0.length-doneCount)+'명이 완료하지 않았어요. 그래도 최종 완료하려면 한 번 더 눌러 주세요.');setTimeout(()=>{if(pendFinal===i.id)pendFinal=null},6000);return}
+    if(cb.checked&&!ready&&(sbLeft||(multi&&doneCount<tm0.length))&&pendFinal!==i.id){cb.checked=false;pendFinal=i.id;alert2((sbLeft?'아직 하위 임무 '+sbLeft+'개가 완료되지 않았어요. 그래도 ':'아직 '+(tm0.length-doneCount)+'명이 완료하지 않았어요. 그래도 최종 ')+'완료하려면 한 번 더 눌러 주세요.');setTimeout(()=>{if(pendFinal===i.id)pendFinal=null},6000);return}
     pendFinal=null;
     if(cb.checked){open.add(i.id);focusId=i.id;justDone.add(i.id)}else justDone.delete(i.id);
     const ref=db.doc(P(i));
@@ -373,7 +488,9 @@ function itemEl(i,today){
   const tm=i.team&&i.team.length?i.team:[i.who];
   if(i.by&&!(tm.length===1&&tm[0]===i.by)){const f=document.createElement('div');f.className='meta';f.textContent=tm.length>1?'✉ '+i.by+'님 부여 · 담당 '+tm.length+'명: '+tm.join(', '):'✉ '+i.by+'님 → '+tm[0]+'님';mid.appendChild(f)}
   if(i.modifiedAt){const md=document.createElement('div');md.className='meta';const m2=new Date(i.modifiedAt),le=(i.edits||[]).slice(-1)[0];md.textContent='✎ 수정 '+pad(m2.getMonth()+1)+'-'+pad(m2.getDate())+' '+pad(m2.getHours())+':'+pad(m2.getMinutes())+(le?' · '+le.by:'');mid.appendChild(md)}
-  if(multi){const pl=document.createElement('div');pl.className='meta';pl.textContent='👥 개인 완료 '+doneCount+'/'+tm0.length+' : '+tm0.map(n=>(dby[n]?'✔':'☐')+n).join('  ')+(doneCount===tm0.length&&!i.done?'  → 모두 완료! 최종 완료를 처리하세요':'');mid.appendChild(pl)}
+  if(multi){const pl=document.createElement('div');pl.className='meta';pl.textContent='👥 개인 완료 '+doneCount+'/'+tm0.length+' : '+tm0.map(n=>(dby[n]?'✔':'☐')+n).join('  ')+(doneCount===tm0.length&&!i.done?'':'');mid.appendChild(pl)}
+  if(sbs.length){const sp=document.createElement('div');sp.className='meta';sp.textContent='하위 임무 '+(sbs.length-sbLeft)+'/'+sbs.length+' 완료';mid.appendChild(sp)}
+  if(ready&&!checked&&!mineDone){const rd=document.createElement('div');rd.className='rdy';rd.textContent=canFinal(i)?'모두 완료했어요. 완료 버튼을 눌러 주세요.':'모두 완료했어요. 등록한 '+i.by+'님이 최종 완료할 수 있어요.';mid.appendChild(rd)}
   const cms=i.comments||[];
   if(cms.length){const lc=cms[cms.length-1],pv=document.createElement('div');pv.className='meta';pv.textContent='💬 '+lc.by+': '+lc.text;mid.appendChild(pv)}
   if(rep!=='none'){
@@ -393,20 +510,22 @@ function itemEl(i,today){
   if(mineDone){const mo=document.createElement('span');mo.className='ok';mo.textContent='✔ 내 완료';li.appendChild(mo)}
   if(checked){const ok=document.createElement('span');ok.className='ok';
     ok.textContent='✔ 완료'+(rep==='none'&&i.doneAt?' '+i.doneAt.slice(5):rep==='daily'?' (오늘)':rep==='weekly'?' (이번 주)':'');li.appendChild(ok)}
-  const fb=document.createElement('button');fb.className='fin'+(checked?' undo':'');fb.textContent=checked?'↩ 완료 취소':'✔ 완료';
-  fb.onclick=()=>{cb.checked=!cb.checked;cb.onchange()};
+  const mkChk=(txt,on,dis,fn)=>{const lb=document.createElement('label');lb.className='chk'+(on?' on':'');const c=document.createElement('input');c.type='checkbox';c.checked=on;c.disabled=!!dis;c.onchange=()=>fn(c);lb.append(c,' '+txt);return lb};
+  const fb=mkChk('완료',checked,false,c=>{cb.checked=!cb.checked;cb.onchange();c.checked=cb.checked});
+  
   if(multi){
-    fb.textContent=checked?'↩ 최종 완료 취소':'🏁 최종 완료';
+    fb.lastChild.textContent=' 최종 완료';
     if(i.by===ME||isAdmin)li.appendChild(fb);
     if(tm0.includes(ME)){
-      const mb2=document.createElement('button');mb2.className='fin'+(myDone?' undo':'');mb2.textContent=myDone?'↩ 내 완료 취소':'✔ 내 완료';
-      mb2.onclick=()=>{
+      const mb2=mkChk('내 완료',myDone,false,()=>doMine());
+      const doMine=()=>{
         if(!myDone){open.add(i.id);focusId=i.id;justDone.add(i.id)}
         db.doc(P(i)).update({doneBy:{[ME]:myDone?'':ds(new Date())}}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
       };
       li.appendChild(mb2);
     }
   }else li.appendChild(fb);
+  if(ready&&!checked)fb.classList.add('go');
   if(!i._pri){const mb=document.createElement('button');mb.className='del';mb.textContent='✉';mb.title='담당자에게 메일 알림';mb.onclick=()=>showMail(i,'할 일 알림');li.appendChild(mb)}
   const eb=document.createElement('button');eb.className='del';eb.textContent='✎';eb.title='수정';
   eb.onclick=()=>{editTask=editTask===i.id?null:i.id;render()};li.appendChild(eb);
@@ -416,6 +535,7 @@ function itemEl(i,today){
   const d=document.createElement('button');d.className='del';d.textContent='×';d.title='삭제';
   d.onclick=()=>{pendDel=i.id;render()};
   li.appendChild(d);
+  if(sbs.length||!checked)li.appendChild(subsEl(i));
   if(open.has(i.id)){
     const box=document.createElement('div');box.className='cm';
     [...cms.map(c=>({...c,k:'c'})),...(i.edits||[]).map(e=>({...e,k:'e'}))].sort((a,b)=>a.ts-b.ts).forEach(c=>{
@@ -442,9 +562,10 @@ function itemEl(i,today){
       const text=inp.value.trim(),by=$('who').value.trim();
       if(!text)return;
       if(!by){alert2("위쪽 '내 이름'을 먼저 입력해 주세요.");return}
-      db.doc(P(i)).update({comments:[...cms,{by,text,ts:Date.now(),done:checked}].slice(-50)}).then(()=>{focusId=i.id}).catch(()=>alert2('코멘트를 등록하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+      inp.value='';
+      db.doc(P(i)).update({comments:[...cms,{by,text,ts:Date.now(),done:checked}].slice(-50)}).then(()=>{focusId=i.id}).catch(()=>{const c=$('cin-'+i.id);if(c&&!c.value)c.value=text;alert2('코멘트를 등록하지 못했어요. 잠시 후 다시 시도해 주세요.')});
     };
-    inp.addEventListener('keydown',e=>{if(e.key==='Enter')post()});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)post()});
     const bt=document.createElement('button');bt.textContent='등록';bt.onclick=post;
     row.append(inp,bt);box.appendChild(row);li.appendChild(box);
   }
@@ -490,7 +611,7 @@ function itemEl(i,today){
       if(!ch.length){editTask=null;render();return}
       const now=Date.now();
       up.modifiedAt=now;up.edits=[...(i.edits||[]),{by:$('who').value.trim(),ts:now,text:ch.join('\n')}].slice(-50);
-      db.doc(P(i)).update(up).then(()=>{editTask=null;$('msg').textContent='';render()}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+      db.doc(P(i)).update(up).then(()=>{editTask=null;$('msg').textContent='';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render()}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
     };
     const cn=document.createElement('button');cn.textContent='취소';cn.style.background='var(--gray)';cn.style.color='var(--text)';
     cn.onclick=()=>{editTask=null;render()};
@@ -592,11 +713,11 @@ function inPeriod(i){
 }
 $('per').onchange=()=>{$('cust').hidden=$('per').value!=='custom';render()};
 $('pf').onchange=render;$('pt').onchange=render;$('odc').onchange=render;$('onlyimp').onchange=render;$('incdone').onchange=render;
-function mineOnlyF(i){const t=i.team||[];return !i.done&&!i._pri&&t.length>1&&t.includes(ME)&&!!(i.doneBy&&i.doneBy[ME])}
+function mineOnlyF(i){const t=i.team||[];return !i.done&&!i._pri&&t.length>1&&t.includes(ME)&&!!(i.doneBy&&i.doneBy[ME])&&!(allReady(i)&&canFinal(i))}
 function renderDone(){
-  const src=tab==='mine'?[...items.filter(i=>i.who===ME||i.by===ME||(i.team||[]).includes(ME)),...pitems]:items;
+  const src=tab==='mine'?[...items.filter(i=>involves(i,ME)),...pitems]:items;
   const fl=tab==='mine'?'전체':filter,map=pByCode();
-  const dn=src.filter(i=>!i.deleted&&(i.repeat||'none')==='none'&&(i.done||mineOnlyF(i))&&(fl==='전체'||i.who===fl||i.by===fl||(i.team||[]).includes(fl))&&(!projFilter||i.projectCode===projFilter)).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));
+  const dn=src.filter(i=>!i.deleted&&(i.repeat||'none')==='none'&&(i.done||mineOnlyF(i))&&(fl==='전체'||involves(i,fl))&&(!projFilter||i.projectCode===projFilter)).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));
   $('dc').textContent=dn.length;
   const box=$('dl');box.textContent='';
   if(!dn.length){const e=document.createElement('div');e.className='cmi';e.textContent='완료된 일이 아직 없어요.';box.appendChild(e);return}
@@ -605,7 +726,7 @@ function renderDone(){
     const tx=document.createElement('div');tx.className='mid';tx.style.whiteSpace='pre-wrap';
     const pj=i.projectCode&&map[i.projectCode]?pLabel(map[i.projectCode]):(i._pri?'🔒 개인 일정':(i.project||'기타'));
     const lc=(i.comments||[]).slice(-1)[0];
-    tx.textContent='['+pj+'] '+i.text+' · '+(i._pri?'🔒 나만 보기':'담당 '+(i.team&&i.team.length?i.team.join(', '):i.who))+' · '+(i.done?'✔ '+(i.doneAt||'완료'):'✔ 내 완료 (최종 완료 대기)')+(lc?'\n💬 '+lc.by+': '+lc.text:'');
+    tx.textContent='['+pj+'] '+i.text+' · '+(i._pri?'🔒 나만 보기':'담당 '+(i.team&&i.team.length?i.team.join(', '):i.who))+' · '+(i.done?'✔ '+(i.doneAt||'완료'):'✔ 내 완료 (최종 완료 대기)')+(subsOf(i).length?' · 하위 임무 '+subsOf(i).filter(v=>subDone(i,v)).length+'/'+subsOf(i).length:'')+(lc?'\n💬 '+lc.by+': '+lc.text:'');
     const bt=document.createElement('button');bt.textContent='↩ 되돌리기';
     bt.onclick=()=>db.doc(P(i)).update(i.done?{done:false,doneAt:''}:{doneBy:{[ME]:''}}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
     r.append(tx,bt);box.appendChild(r);
@@ -800,7 +921,7 @@ function resolveMe(){
     if(!autoTried&&pname&&members.length){autoTried=true;const c=members.find(x=>!x.uid&&x.name===pname);if(c)claim(c)}
   }
 }
-$('vis').onchange=()=>{const p=$('vis').value==='private';$('amulti').hidden=p};
+$('vis').onchange=()=>{const p=$('vis').value==='private';$('amulti').hidden=p;document.querySelectorAll('#subf .sfw').forEach(w=>{w.hidden=p})};
 $('lok').onclick=()=>{const m=members.find(x=>x.id===$('lsel').value);if(m)claim(m);else alert2('선택할 이름이 없어요. 아래에서 새로 등록하세요.')};
 $('lnewb').onclick=()=>addMember($('lnew').value,true,$('lnewe').value).then(()=>{$('lnew').value='';$('lnewe').value=''});
 $('uadd').onclick=()=>addMember($('un').value,false,$('ue').value).then(()=>{$('un').value='';$('ue').value=''});
@@ -838,7 +959,7 @@ function render(){
     if(a0&&a0.classList&&a0.classList.contains('pin'))return;
     $('chips').style.display='none';renderProjView();renderTrash();renderDone();$('msg').textContent='';return;
   }
-  const base=tab==='mine'?[...items.filter(i=>i.who===ME||i.by===ME||(i.team||[]).includes(ME)),...pitems]:items;
+  const base=tab==='mine'?[...items.filter(i=>involves(i,ME)),...pitems]:items;
   const live=base.filter(i=>!i.deleted);
   const nl=$('names');nl.textContent='';
   [...new Set(live.flatMap(i=>[i.who,i.by]).filter(Boolean))].forEach(n=>{const o=document.createElement('option');o.value=n;nl.appendChild(o)});
@@ -848,7 +969,7 @@ function render(){
   const chips=$('chips');chips.textContent='';chips.style.display=tab!=='shared'?'none':'';
   names.forEach(n=>{const b=document.createElement('button');b.className='chip'+(n===filter?' on':'');b.textContent=n;b.onclick=()=>{justDone.clear();filter=n;render()};chips.appendChild(b)});
   const flt=tab==='mine'?'전체':filter;
-  const shown=live.filter(i=>flt==='전체'||i.who===flt||i.by===flt||(i.team||[]).includes(flt)).filter(inPeriod).filter(i=>!$('onlyimp').checked||i.imp).filter(i=>!projFilter||i.projectCode===projFilter);
+  const shown=live.filter(i=>flt==='전체'||involves(i,flt)).filter(inPeriod).filter(i=>!$('onlyimp').checked||i.imp).filter(i=>!projFilter||i.projectCode===projFilter);
   const groups={};
   shown.forEach(i=>{
     const k=i.projectCode&&map[i.projectCode]?pLabel(map[i.projectCode]):(i._pri?'🔒 개인 일정':(i.project||'기타'));
@@ -858,6 +979,8 @@ function render(){
   const ae2=document.activeElement;
   if(ae2&&ae2.classList&&ae2.classList.contains('ein'))return;
   if(ae2&&ae2.classList&&ae2.classList.contains('cin')){if(ae2.value)return;focusId=ae2.id.slice(4)}
+  if(ae2&&ae2.classList&&ae2.classList.contains('sin')&&(ae2.tagName==='SELECT'||ae2.value))return;
+  const fk=ae2&&ae2.dataset?ae2.dataset.k:null;
   const box=$('groups');box.textContent='';let vis=0;
   Object.keys(groups).sort((a,b)=>a==='기타'?1:b==='기타'?-1:a.localeCompare(b,'ko')).forEach(p=>{
     const h=document.createElement('h2');const nm=document.createElement('span');nm.textContent='📁 '+p;h.appendChild(nm);
@@ -869,6 +992,7 @@ function render(){
     box.append(h,ul);
   });
   renderTrash();renderDone();
+  if(fk)focusSub(fk);
   if(focusId){const fi=$('cin-'+focusId);if(fi)fi.focus();focusId=null}
   $('msg').textContent=!loaded?'불러오는 중…':(vis?'':(shown.length?'완료된 할 일뿐이에요. "✅ 완료 포함"을 켜거나 아래 완료 보관함을 확인하세요.':($('per').value==='all'?'등록된 할 일이 없어요.':'이 기간에 해당하는 할 일이 없어요.')));
 }
@@ -914,10 +1038,10 @@ $('add').onclick=async()=>{
     const tk={scope:priv?'personal':'shared',owner_member_id:priv?(ME_ID||null):null,imp:$('imp').checked,who:priv?by:who,team:priv?[by]:(team.length?team:[by]),by,projectCode,text,repeat,due:repeat==='none'?($('due').value||''):'',done:false,doneAt:'',log:[],ts:Date.now()};
     await db.collection('tasks').add(tk);
     
-    $('what').value='';$('due').value='';setSel([ME]);$('imp').checked=false;if(priv)tab='mine';renderTabs();render();$('msg').textContent='';
+    $('what').value='';$('subf').textContent='';$('due').value='';setSel([ME]);$('imp').checked=false;if(priv)tab='mine';renderTabs();render();$('msg').textContent='';
   }catch(e){alert2('등록하지 못했어요. 잠시 후 다시 시도해 주세요.')}
 };
-$('what').addEventListener('keydown',e=>{if(e.key==='Enter')$('add').click()});
+$('what').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)$('add').click()});
 
 (async()=>{
   try{
