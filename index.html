@@ -1036,6 +1036,7 @@ $('add').onclick=async()=>{
   try{localStorage.setItem('todo-name',by)}catch(e){}
   try{
     const tk={scope:priv?'personal':'shared',owner_member_id:priv?(ME_ID||null):null,imp:$('imp').checked,who:priv?by:who,team:priv?[by]:(team.length?team:[by]),by,projectCode,text,repeat,due:repeat==='none'?($('due').value||''):'',done:false,doneAt:'',log:[],ts:Date.now()};
+    const fs=formSubs(priv);if(Object.keys(fs).length)tk.subs=fs;
     await db.collection('tasks').add(tk);
     
     $('what').value='';$('subf').textContent='';$('due').value='';setSel([ME]);$('imp').checked=false;if(priv)tab='mine';renderTabs();render();$('msg').textContent='';
