@@ -33,7 +33,8 @@
 - `claude.use('user')` → 브라우저 기기 ID(`localStorage.todo-uid`)로 이름 선택을 기억, 관리자는 `members.is_admin`
 - 개인 일정: `tasks` 테이블의 `scope='personal'` + `owner_member_id`
 - 담당자별 개인 완료(2026-12-21 v2): `tasks.done_by` jsonb 맵 `{이름:'YYYY-MM-DD'}` — 어댑터가 기존 맵에 합쳐 저장(다른 사람의 완료를 덮어쓰지 않음)
-- 하위 임무(2026-12-22 v5): `tasks.subs` jsonb 맵 `{sid:{text,who,done,doneBy,doneAt,key,ts,del?}}` — 어댑터가 `subs` 안의 항목을 필드 단위로 합쳐 저장(체크·수정·추가가 다른 하위 임무나 다른 필드를 덮어쓰지 않음)
+- 하위 임무(2026-12-22 v5): `tasks.subs` jsonb 맵 `{sid:{text,who,done,doneBy,doneAt,key,ts,del?}}` — 어댑터가 `subs` 안의 항목을 필드 단위로 합쳐 저장(체크·수정·추가가 다른 하위 임무나 다른 필드를 덮어쓰지 않음). 하위 임무에 시작일(`start`)·끝일(`end`)을 선택 입력하며, 날짜는 같은 `subs` 항목 안에 저장됩니다(v6에서 추가된 UI).
+- 후속 업무(2026-12-22 v6): `tasks.fups` jsonb 맵 `{fid:{cond,text,who,days,exp,st,at,by,ts,del?}}` — `cond`(조건)가 생기면 `text`(할 일)를 일반 할 일로 등록(`st:'wait'` → `'fired'`, 또는 `'na'`). 어댑터가 `fups`도 항목·필드 단위로 합쳐 저장. '발생'으로 새 할 일을 만들 때 원본은 `fu-<sid>`라는 정해진 id를 쓰는데, 웹판은 `tasks.id`가 uuid라 그 문자열을 **결정적으로 같은 UUID**로 바꿔 저장하고(`detUuid`), 원본 참조는 `tasks.from_task` jsonb `{id,text,cond}`에 둡니다. 개인 일정의 후속이면 `scope='personal'`·`owner_member_id`로 저장.
 - "권한" 안내 문구는 공개 링크용 문구로 정리
 
 ### 업데이트 기록
@@ -41,6 +42,7 @@
 - 2026-12-22 v3: 레이아웃 2분할(왼쪽 사이드 패널 + 오른쪽 할 일 목록, 960px 이상)로 변경. JS 로직·DB 필드 변경 없음. 이전 빌드는 `index-v2.html`에 보관.
 - 2026-12-22 v4: 할 일 목록 `#groups ul`을 한 줄 1열(`grid-template-columns:1fr`)로 변경하고, 할 일 등록 직후 자동으로 열리던 메일 작성(mailto) 창 호출을 제거(항목별 ✉ 버튼은 유지). DB 필드·어댑터 변경 없음. 이전 빌드는 `index-v3.html`에 보관.
 - 2026-12-22 v5(19:49): **하위 임무(서브태스크)** 추가 — 할 일 아래 하위 임무를 등록·담당자 지정·완료 체크·수정·삭제, 모두 끝나면 할 일이 '완료 가능(ready)' 상태(초록 테두리·글자, 완료 버튼 강조)로 바뀜. 완료 버튼이 체크박스 라벨(`완료`/`최종 완료`/`내 완료`)로 바뀌고, 담당자 판정에 하위 임무 담당자 포함, 코멘트/하위 임무 입력의 한글 IME Enter 처리·입력 포커스 유지 보강. DB: `tasks.subs` jsonb 컬럼 추가(`alter table public.tasks add column if not exists subs jsonb not null default '{}'::jsonb`), 어댑터 `TASK_COLS`/`fromRow`/`update` 병합 반영. 이전 빌드는 `index-v4.html`에 보관.
+- 2026-12-22 v6(22:03): **후속 업무(조건 발생 시 할 일)** 추가 + 하위 임무 시작일·끝일 + 로그인 간소화 + 수정 이력 접기/메일 알림 인라인. DB: `tasks.fups` jsonb(`default '{}'`), `tasks.from_task` jsonb 컬럼 추가(`alter table ... add column if not exists`), 어댑터에 `fups` 병합·`from_task` 매핑·결정적 UUID(`detUuid`)·개인 후속의 scope/owner 반영. 이전 빌드는 `index-v5.html`에 보관.
 
 ## Supabase 연결 정보
 
@@ -50,7 +52,7 @@
 | 클라이언트 키(공개) | `sb_publishable_MBjccTPeMLVbZTPEIRVULw_rub1YHZh` (index.html의 `SUPABASE_ANON_KEY`, 구 anon 키의 후속) |
 | 리전 / 플랜 | Northeast Asia (Seoul) `ap-northeast-2` / Free |
 | 테이블 | `members`, `projects`, `tasks` |
-| 스키마 | [`supabase/schema.sql`](supabase/schema.sql) (기존 DB에는 `done_by`(v2), `subs`(v5) 컬럼을 `alter table ... add column if not exists`로 추가 적용) |
+| 스키마 | [`supabase/schema.sql`](supabase/schema.sql) (기존 DB에는 `done_by`(v2), `subs`(v5), `fups`·`from_task`(v6) 컬럼을 `alter table ... add column if not exists`로 추가 적용) |
 
 ## 주의 (공개 링크)
 
