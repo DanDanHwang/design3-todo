@@ -49,6 +49,7 @@ create table tasks (
   done boolean not null default false,
   done_at text default '',                 -- 'YYYY-MM-DD' 또는 ''
   done_by jsonb not null default '{}'::jsonb, -- 담당자별 개인 완료 맵 {이름:'YYYY-MM-DD'} (여러 담당자·비반복 할 일)
+  subs jsonb not null default '{}'::jsonb,     -- 하위 임무 맵 {sid:{text,who,done,doneBy,doneAt,key,ts,del?}} (v5, 2026-12-22 추가)
   log jsonb not null default '[]'::jsonb,  -- 반복 완료 날짜 목록
   imp boolean not null default false,
   comments jsonb not null default '[]'::jsonb, -- [{by,text,ts,done}]
@@ -107,5 +108,11 @@ insert into tasks (scope, project_code, content, who_name, team, by_name, repeat
   ('shared', 'S261480', '진공 패드 설계 불량 진행 필요', '황병문', '["황병문","김도연"]', '황병문', 'none', '', true, '2026-12-16', '[]', false, '[{"by":"황병문","text":"입고완료","ts":1797422520000,"done":true}]', '[]', 1797227820000, false, 1797220000000),
   ('shared', '', '유닛 출도 예정일', '황병문', '["황병문","홍재기","김도연","임태경","오세현"]', '황병문', 'none', '2027-01-08', false, '', '[]', true, '[]', '[]', null, false, 1797638400000);
 
--- 8) PostgREST 스키마 캐시 갱신
+-- 8) 기존 DB에 나중에 추가된 컬럼 (새로 만들 때는 위 create table에 이미 포함)
+--    v2(2026-12-21): 담당자별 개인 완료 맵
+alter table public.tasks add column if not exists done_by jsonb not null default '{}'::jsonb;
+--    v5(2026-12-22): 하위 임무 맵
+alter table public.tasks add column if not exists subs jsonb not null default '{}'::jsonb;
+
+-- 9) PostgREST 스키마 캐시 갱신
 notify pgrst, 'reload schema';
