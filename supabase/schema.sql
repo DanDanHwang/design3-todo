@@ -50,6 +50,8 @@ create table tasks (
   done_at text default '',                 -- 'YYYY-MM-DD' 또는 ''
   done_by jsonb not null default '{}'::jsonb, -- 담당자별 개인 완료 맵 {이름:'YYYY-MM-DD'} (여러 담당자·비반복 할 일)
   subs jsonb not null default '{}'::jsonb,     -- 하위 임무 맵 {sid:{text,who,done,doneBy,doneAt,key,ts,del?}} (v5, 2026-12-22 추가)
+  fups jsonb not null default '{}'::jsonb,     -- 후속 업무 맵 {fid:{cond,text,who,days,exp,st:'wait'|'fired'|'na',at,by,ts,del?}} (v6, 2026-12-22 추가)
+  from_task jsonb,                             -- 후속 업무 '발생'으로 만들어진 할 일의 원본 참조 {id,text,cond} (v6, 2026-12-22 추가)
   log jsonb not null default '[]'::jsonb,  -- 반복 완료 날짜 목록
   imp boolean not null default false,
   comments jsonb not null default '[]'::jsonb, -- [{by,text,ts,done}]
@@ -113,6 +115,9 @@ insert into tasks (scope, project_code, content, who_name, team, by_name, repeat
 alter table public.tasks add column if not exists done_by jsonb not null default '{}'::jsonb;
 --    v5(2026-12-22): 하위 임무 맵
 alter table public.tasks add column if not exists subs jsonb not null default '{}'::jsonb;
+--    v6(2026-12-22): 후속 업무 맵 + 발생 시 만들어진 할 일의 원본 참조
+alter table public.tasks add column if not exists fups jsonb not null default '{}'::jsonb;
+alter table public.tasks add column if not exists from_task jsonb;
 
 -- 9) PostgREST 스키마 캐시 갱신
 notify pgrst, 'reload schema';
