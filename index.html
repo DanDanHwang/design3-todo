@@ -12,9 +12,9 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 :root[data-theme="dark"]{--bg:#14171d;--card:#1e222b;--text:#eceff5;--sub:#9099ad;--line:#2d3340;--acc:#6b93ff;--accT:#10131a;--gray:#262a33;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
-main{max-width:680px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:22px;margin:8px 0 4px}
-.sub{color:var(--sub);font-size:14px;margin:0 0 16px}
+main{max-width:1440px;width:96%;margin:0 auto;padding:12px 0 40px}
+h1{font-size:20px;margin:0 14px 8px 0;display:inline-block;vertical-align:baseline}
+.sub{color:var(--sub);font-size:13px;margin:0 0 8px;display:inline-block;vertical-align:baseline}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px;margin-bottom:10px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 input,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
@@ -65,6 +65,33 @@ li.imp{border-left:4px solid #f5a524}
 .fin{background:#2e9e5b;color:#fff;font-size:13px;padding:4px 10px;border-radius:99px;white-space:nowrap}
 .fin.undo{background:var(--gray);color:var(--text)}
 [hidden]{display:none!important}
+/* ===== 레이아웃: 좌측 사이드 패널 + 우측 메인 ===== */
+#login{max-width:520px;margin:20px auto}
+.layout{display:block}
+.side{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.side>div.card{order:0}.side>#pbox{order:1}.side>#ubox{order:2}
+.side .card{margin-bottom:0}
+.side{overflow-x:hidden;overflow-wrap:anywhere}
+.side>*{min-width:0;max-width:100%}
+.side .row:not(#alist)>*{flex:1 1 100%!important;min-width:0!important;max-width:100%!important}
+.side input:not([type=checkbox]),.side select{width:100%!important}
+.side .pitem{flex-wrap:wrap;max-width:100%}
+.side .pitem input{width:100%!important}
+.side #alist{gap:6px 12px}
+.mainc{min-width:0}
+.mainc .card{padding:10px 12px;margin-bottom:8px}
+.mainc .chips{margin:6px 0 4px}
+h2{margin:12px 0 6px}
+ul{gap:6px}
+li{padding:8px 10px;gap:6px 10px}
+.t{font-size:14px}
+#groups ul{grid-template-columns:repeat(auto-fill,minmax(min(460px,100%),1fr))}
+#pview{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:10px}
+#pview .card{margin:0}
+@media (min-width:960px){
+  .layout{display:grid;grid-template-columns:370px minmax(0,1fr);gap:16px;align-items:start}
+  .side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;padding-right:4px;margin-bottom:0;align-self:start}
+}
 #who[readonly]{opacity:.75;cursor:not-allowed}
 .meta{font-size:12px;color:var(--sub);line-height:1.5;margin-top:4px;white-space:normal;overflow-wrap:anywhere}
 .rb,.ok,.dt{margin-top:1px}
@@ -91,6 +118,8 @@ li input[type=checkbox]{margin:2px 0 0}
   </div>
   <div id="app" hidden>
   <div id="ro" class="card" hidden style="border-color:#e5383b;color:#e5383b">⚠ 현재 계정은 보기 전용이라 등록·수정이 저장되지 않아요. 페이지 소유자에게 기여자 이상 권한을 요청하세요.</div>
+  <div class="layout">
+  <aside class="side">
   <details class="card" id="ubox">
     <summary>👥 사용자 관리</summary>
     <div class="row" style="margin-top:10px"><input id="un" placeholder="추가할 사용자 이름" maxlength="20"><input id="ue" type="email" placeholder="이메일" maxlength="60"><button id="uadd">사용자 추가</button></div>
@@ -131,6 +160,8 @@ li input[type=checkbox]{margin:2px 0 0}
       <button id="add">등록</button>
     </div>
   </div>
+  </aside>
+  <section class="mainc">
   <div class="card" id="mailbox" hidden></div>
   <div class="chips" id="tabs"></div>
   <div class="row" id="perrow" style="margin:8px 0">
@@ -149,6 +180,8 @@ li input[type=checkbox]{margin:2px 0 0}
   <div id="groups"></div>
   <details class="card" id="donebox"><summary>✅ 완료 보관함 (<span id="dc">0</span>)</summary><div id="dl"></div></details>
   <details class="card" id="trash"><summary>🗑 휴지통 (<span id="tc">0</span>)</summary><div id="tl"></div></details>
+  </section>
+  </div>
   </div>
   <div class="msg" id="msg">불러오는 중…</div>
 </main>
