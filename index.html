@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>함께 쓰는 할 일 목록</title>
-<meta name="description" content="여러 사람이 등록된 프로젝트 코드를 선택해 할 일을 올리고 체크하는 공유 할 일 목록입니다. 프로젝트 코드 마스터 등록, 완료 시 회색 표시, 기한 초과 빨간색, 매일·매주 반복 체크 기록을 지원합니다. 할 일 아래에 하위 임무를 시작일·끝일과 함께 두고 하나씩 완료 체크하며, 모두 끝나면 글자색이 바뀝니다. PO 접수 같은 조건이 생기면 할 후속 업무를 대기로 걸어 둘 수 있습니다. 할 일마다 코멘트를 남길 수 있고, 삭제한 할 일은 휴지통에서 복원할 수 있습니다. 로그인한 사용자 이름으로 담당자를 지정하고 나만 보는 개인 일정도 함께 관리하고, 할 일을 수정하면 수정 이력이 접힌 채로 남아 필요할 때 열어 보거나 지울 수 있으며, 오늘·이번 주·기간별로 할 일을 걸러 볼 수 있습니다. 팀 투두 리스트와 비슷합니다.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--sub:#6b7385;--line:#e3e6ec;--acc:#3b6ef5;--accT:#fff;--gray:#eceef2;
@@ -100,6 +101,20 @@ li.ready .t,li.ready.overdue .t{color:var(--ok);font-weight:700}
 .ftg::before{content:'▾';display:inline-block;width:18px}
 .ftg[aria-expanded=false]::before{content:'▸'}
 .ftg:hover{color:var(--acc)}
+.trow .dtg{flex:1 1 200px;background:none;color:var(--text);font-size:13px;font-weight:400;padding:6px 0 6px 20px;text-indent:-18px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.dtg::before{content:'▾';display:inline-block;width:18px;text-indent:0;color:var(--sub)}
+.dtg[aria-expanded=false]::before{content:'▸'}
+.dtg:hover{color:var(--acc)}
+.ptg{background:none;color:inherit;font:inherit;padding:4px 0;text-align:left;overflow-wrap:anywhere}
+.ptg::before{content:'▾';display:inline-block;width:18px;color:var(--sub)}
+.ptg[aria-expanded=false]::before{content:'▸'}
+.ptg:hover{color:var(--acc)}
+.dgrp{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0}
+.dgrp .ptg{font-size:14px;font-weight:600;flex:1 1 auto}
+.dgrp small{color:var(--sub);white-space:nowrap}
+.dsub{padding-left:18px}
+.ddet{background:var(--gray);border-radius:10px;padding:10px 12px;margin:0 0 10px 18px;display:grid;gap:10px}
+.ddet b{font-size:13px;display:block}
 li.flash{outline:3px solid var(--acc);outline-offset:2px}
 #fuf{display:grid;gap:6px}
 .fus{margin-top:2px}
@@ -160,8 +175,14 @@ li input[type=checkbox]{margin:2px 0 0}
 <main>
   <h1>✅ 함께 쓰는 할 일 목록</h1>
   <p class="sub">등록된 프로젝트 코드를 골라 쓰면 오타 없이 한곳에 모여요.</p>
-  <div id="ubar" hidden><span id="uname"></span><button type="button" id="logout">로그아웃</button></div>
+  <div id="ubar" hidden><span id="live"></span><span id="uname"></span><button type="button" id="logout">로그아웃</button></div>
 
+  <div id="setup" class="card" hidden>
+    <b>🔑 처음 한 번만 연결해 주세요</b>
+    <div class="cmi">Supabase의 Publishable 키를 넣으면 이 브라우저에 저장되고 다음부터는 묻지 않아요. 팀원에게 받은 초대 링크로 열면 이 단계는 건너뜁니다.</div>
+    <div class="row"><input id="kin" type="password" placeholder="sb_publishable_…" autocomplete="off" aria-label="Publishable 키"><button id="kgo">연결</button></div>
+    <div class="cmi" id="kmsg" style="color:#e5383b"></div>
+  </div>
   <div id="login" class="card" hidden>
     <b>👤 이름을 입력하고 시작하세요</b>
     <div class="cmi">처음 한 번만 입력하면 다음부터는 바로 들어옵니다. 이미 등록된 이름을 쓰면 그 이름으로 이어서 쓸 수 있어요.</div>
@@ -169,13 +190,13 @@ li input[type=checkbox]{margin:2px 0 0}
     <div class="row"><input id="lnew" placeholder="내 이름" maxlength="20" list="lnames" autocomplete="off" aria-label="내 이름"><datalist id="lnames"></datalist><input id="lnewe" type="email" placeholder="이메일 (선택)" maxlength="60"><button id="lnewb">시작</button></div>
   </div>
   <div id="app" hidden>
-  <div id="ro" class="card" hidden style="border-color:#e5383b;color:#e5383b">⚠ 현재 계정은 보기 전용이라 등록·수정이 저장되지 않아요. 페이지 소유자에게 기여자 이상 권한을 요청하세요.</div>
   <div class="layout">
   <aside class="side">
   <details class="card" id="ubox">
     <summary>👥 사용자 관리</summary>
     <div class="row" style="margin-top:10px"><input id="un" placeholder="추가할 사용자 이름" maxlength="20"><input id="ue" type="email" placeholder="이메일" maxlength="60"><button id="uadd">사용자 추가</button></div>
     <div class="plist" id="ulist"></div>
+    <button type="button" id="invite" class="lnk">🔗 팀원 초대 링크 복사</button>
   </details>
   <details class="card" id="pbox">
     <summary>📁 프로젝트 등록·관리</summary>
@@ -242,187 +263,7 @@ li input[type=checkbox]{margin:2px 0 0}
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/* =====================================================================
-   🔧 1) Supabase 연결 설정 — 이 두 값만 바꾸면 다른 Supabase 프로젝트로 옮길 수 있어요.
-   · SUPABASE_URL / SUPABASE_ANON_KEY 는 브라우저에 공개되는 "클라이언트 키"입니다(비밀번호 아님).
-   · 절대 service_role 키나 DB 비밀번호를 여기에 넣지 마세요.
-   ===================================================================== */
-const SUPABASE_URL = 'https://gcuyevtxqvoqvhbyxxgk.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_MBjccTPeMLVbZTPEIRVULw_rub1YHZh';
-
-/* =====================================================================
-   🔌 2) Supabase 어댑터 — 원본 Claude 아티팩트의 claude.use('db') 역할을 대신합니다.
-   아래 UI 코드는 기존과 똑같이 db.collection(...).orderBy(...).onSnapshot(...),
-   db.doc(...).get()/set()/update()/delete(), db.collection(...).add(...) 를 쓰고,
-   이 어댑터가 그것을 Supabase 테이블(members / projects / tasks)과
-   Realtime(postgres_changes) 구독으로 바꿔 줍니다.
-   · 개인 일정은 tasks 테이블의 scope='personal' + owner_member_id 로 저장합니다.
-   · 화면(UI)만 고칠 때는 아래 "3) 화면 로직" 부분만 건드리면 됩니다.
-   ===================================================================== */
-const sb = (window.supabase && typeof window.supabase.createClient === 'function')
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-
-const PK = { members: 'id', projects: 'code', tasks: 'id' };
-const TASK_COLS = { projectCode: 'project_code', text: 'content', who: 'who_name', team: 'team', by: 'by_name', repeat: 'repeat_kind', due: 'due', done: 'done', doneAt: 'done_at', doneBy: 'done_by', subs: 'subs', fups: 'fups', from: 'from_task', log: 'log', imp: 'imp', comments: 'comments', edits: 'edits', modifiedAt: 'modified_at', deleted: 'deleted', deletedAt: 'deleted_at', deletedBy: 'deleted_by', ts: 'ts', scope: 'scope', owner_member_id: 'owner_member_id' };
-const PROJECT_COLS = { code: 'code', name: 'name', manager: 'manager', start: 'start_date', end: 'end_date', status: 'status', note: 'note', prev: 'prev', ts: 'ts' };
-const MEMBER_COLS = { name: 'name', email: 'email', uid: 'uid', is_admin: 'is_admin', ts: 'ts' };
-
-function toRow(table, obj) {
-  const map = table === 'tasks' ? TASK_COLS : table === 'projects' ? PROJECT_COLS : MEMBER_COLS;
-  const row = {};
-  Object.keys(obj || {}).forEach(k => { if (map[k]) row[map[k]] = obj[k]; });
-  return row;
-}
-function fromRow(table, r) {
-  if (table === 'tasks') return {
-    id: r.id, _pri: r.scope === 'personal', scope: r.scope || 'shared', owner_member_id: r.owner_member_id || null,
-    projectCode: r.project_code || '', text: r.content || '', who: r.who_name || '', team: Array.isArray(r.team) ? r.team : [],
-    by: r.by_name || '', repeat: r.repeat_kind || 'none', due: r.due || '', done: !!r.done, doneAt: r.done_at || '',
-    doneBy: (r.done_by && typeof r.done_by === 'object' && !Array.isArray(r.done_by)) ? r.done_by : {},
-    subs: (r.subs && typeof r.subs === 'object' && !Array.isArray(r.subs)) ? r.subs : {},
-    fups: (r.fups && typeof r.fups === 'object' && !Array.isArray(r.fups)) ? r.fups : {},
-    from: (r.from_task && typeof r.from_task === 'object' && !Array.isArray(r.from_task)) ? r.from_task : null,
-    log: Array.isArray(r.log) ? r.log : [], imp: !!r.imp, comments: Array.isArray(r.comments) ? r.comments : [],
-    edits: Array.isArray(r.edits) ? r.edits : [], modifiedAt: r.modified_at || null, deleted: !!r.deleted,
-    deletedAt: r.deleted_at || 0, deletedBy: r.deleted_by || '', ts: r.ts || 0
-  };
-  if (table === 'projects') return {
-    code: r.code, name: r.name, manager: r.manager || '', start: r.start_date || '', end: r.end_date || '',
-    status: r.status || '진행중', note: r.note || '', prev: Array.isArray(r.prev) ? r.prev : [], ts: r.ts || 0
-  };
-  return { name: r.name, email: r.email || '', uid: r.uid || '', is_admin: !!r.is_admin, ts: r.ts || 0 };
-}
-const pkVal = (table, r) => (table === 'projects' ? r.code : r.id);
-
-// 활성 구독(테이블별) — Realtime 이벤트나 내 쓰기 직후에 다시 읽어 화면에 바로 반영
-const _subs = {};
-let _seq = 0;
-function _notify(table) { const set = _subs[table]; if (set) set.forEach(fn => fn()); }
-function _query(table, filters, order) {
-  let q = sb.from(table).select('*');
-  filters.forEach(f => { if (f.op === 'eq') q = q.eq(f.field, f.val); });
-  if (order) q = q.order(order.field, { ascending: order.dir === 'asc' });
-  return q;
-}
-function makeQuery(table, filters, order) {
-  return {
-    where(field, op, val) { return makeQuery(table, [...filters, { field, op, val }], order); },
-    orderBy(field, dir) { return makeQuery(table, filters, { field, dir: dir === 'desc' ? 'desc' : 'asc' }); },
-    async get() {
-      const { data, error } = await _query(table, filters, order);
-      if (error) throw error;
-      return { docs: (data || []).map(r => ({ id: pkVal(table, r), data: () => fromRow(table, r) })) };
-    },
-    async add(obj) {
-      // v7: 원본의 add()는 새 문서 참조를 돌려주고 호출부가 ref.id 를 씁니다(새 이름 등록 후 바로 들어가기).
-      const { data, error } = await sb.from(table).insert(toRow(table, obj)).select(PK[table]).single();
-      if (error) throw error;
-      _notify(table);
-      return { id: data ? data[PK[table]] : null };
-    },
-    onSnapshot(cb, errCb) {
-      if (!sb) { if (errCb) errCb(new Error('no supabase')); return { unsubscribe() {} }; }
-      let alive = true;
-      const load = async () => {
-        const { data, error } = await _query(table, filters, order);
-        if (!alive) return;
-        if (error) { if (errCb) errCb(error); return; }
-        cb({ docs: (data || []).map(r => ({ id: pkVal(table, r), data: () => fromRow(table, r) })) });
-      };
-      (_subs[table] = _subs[table] || new Set()).add(load);
-      const ch = sb.channel('todo-rt-' + table + '-' + (++_seq))
-        .on('postgres_changes', { event: '*', schema: 'public', table }, () => { load(); })
-        .subscribe(status => { if (status === 'SUBSCRIBED') load(); });
-      load();
-      return { unsubscribe() { alive = false; try { _subs[table].delete(load); sb.removeChannel(ch); } catch (e) {} } };
-    }
-  };
-}
-// tasks.id 는 uuid 컬럼입니다. 후속 업무를 '발생' 시킬 때 원본은 'fu-<sid>' 같은 정해진 id 로
-// 문서를 만들어(두 사람이 함께 눌러도 하나만 생기도록) 저장하므로, 같은 문자열이면 언제나
-// 같은 UUID 가 되는 값으로 바꿔서 씁니다.
-function detUuid(s) {
-  let h1 = 0x811c9dc5, h2 = 0x9e3779b9, h3 = 0x85ebca6b, h4 = 0xc2b2ae35;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822507);
-    h3 = Math.imul(h3 ^ c, 3266489909); h4 = Math.imul(h4 ^ c, 668265263);
-  }
-  const hex = n => ('00000000' + (n >>> 0).toString(16)).slice(-8);
-  const u = hex(h1) + hex(h2) + hex(h3) + hex(h4);
-  const v = u.slice(0, 12) + '4' + u.slice(13, 16) + '8' + u.slice(17);
-  return v.slice(0, 8) + '-' + v.slice(8, 12) + '-' + v.slice(12, 16) + '-' + v.slice(16, 20) + '-' + v.slice(20, 32);
-}
-const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
-const docId = (table, id) => (table === 'tasks' && !isUuid(String(id))) ? detUuid(String(id)) : id;
-function makeDoc(table, id0) {
-  const id = docId(table, id0);
-  return {
-    async get() {
-      const { data, error } = await sb.from(table).select('*').eq(PK[table], id).maybeSingle();
-      if (error) throw error;
-      return { exists: !!data, data: () => (data ? fromRow(table, data) : null) };
-    },
-    async set(obj) {
-      // 원본 set()은 문서 전체를 교체 — 빠진 컬럼은 기본값으로 되돌립니다.
-      // (예: 후속 업무를 '대기로' 되돌려 deleted=true 가 된 문서를 다시 '발생' 시킬 때)
-      const base = (table === 'tasks') ? { scope: 'shared', owner_member_id: null, project_code: '', content: '', who_name: '', team: [], by_name: '', repeat_kind: 'none', due: '', done: false, done_at: '', done_by: {}, subs: {}, fups: {}, log: [], imp: false, comments: [], edits: [], modified_at: null, deleted: false, deleted_at: 0, deleted_by: '', ts: 0, from_task: null } : {};
-      const { error } = await sb.from(table).upsert({ ...base, ...toRow(table, obj), [PK[table]]: id });
-      if (error) throw error;
-      _notify(table);
-    },
-    async update(obj) {
-      const row = toRow(table, obj);
-      if (!Object.keys(row).length) return;
-      // done_by(담당자별 개인 완료 맵), subs(하위 임무 맵), fups(후속 업무 맵)는 기존 맵에 합쳐서 저장해
-      // 다른 사람의 완료 기록·다른 하위 임무·다른 후속 업무를 덮어쓰지 않습니다.
-      // (원본 Claude DB의 update는 맵 필드를 하위 키 단위로 병합 — subs/fups 안의 항목은 필드 단위로 합침)
-      if (table === 'tasks' && ((row.done_by && typeof row.done_by === 'object') || (row.subs && typeof row.subs === 'object') || (row.fups && typeof row.fups === 'object'))) {
-        const cols = [row.done_by ? 'done_by' : null, row.subs ? 'subs' : null, row.fups ? 'fups' : null].filter(Boolean).join(',');
-        const { data: cur, error: rerr } = await sb.from('tasks').select(cols).eq('id', id).maybeSingle();
-        if (rerr) throw rerr;
-        if (row.done_by && typeof row.done_by === 'object') {
-          const merged = { ...((cur && cur.done_by && typeof cur.done_by === 'object') ? cur.done_by : {}) };
-          Object.entries(row.done_by).forEach(([k, v]) => { if (v) merged[k] = v; else delete merged[k]; });
-          row.done_by = merged;
-        }
-        ['subs', 'fups'].forEach(col => {
-          if (!(row[col] && typeof row[col] === 'object')) return;
-          const merged = { ...((cur && cur[col] && typeof cur[col] === 'object') ? cur[col] : {}) };
-          Object.entries(row[col]).forEach(([k, v]) => {
-            const prev = (merged[k] && typeof merged[k] === 'object') ? merged[k] : {};
-            merged[k] = { ...prev, ...((v && typeof v === 'object') ? v : {}) };
-          });
-          row[col] = merged;
-        });
-      }
-      const { error } = await sb.from(table).update(row).eq(PK[table], id);
-      if (error) throw error;
-      _notify(table);
-    },
-    async delete() {
-      const { error } = await sb.from(table).delete().eq(PK[table], id);
-      if (error) throw error;
-      _notify(table);
-    }
-  };
-}
-const db = {
-  collection(name) {
-    const table = name.split('/')[0] === 'data' ? 'tasks' : name;
-    return makeQuery(table, [], null);
-  },
-  doc(path) {
-    const parts = path.split('/');
-    if (parts[0] === 'data') return makeDoc('tasks', parts[parts.length - 1]);
-    return makeDoc(parts[0], parts.slice(1).join('/'));
-  }
-};
-
-/* =====================================================================
-   🧩 3) 화면 로직 — 기존 Claude 아티팩트 UI 코드 (데이터 접근은 위 db 어댑터 사용)
-   ===================================================================== */
-let items=[], projects=[], filter='전체', editing=null, pending=null, open=new Set(), focusId=null, pendDel=null, pendPerm=null, user=null, uid=null, ME='', ME_ID='', pname='', isAdmin=false, members=[], pitems=[], tab='shared', inited=false, autoTried=false, editTask=null, mailEdit=null, projFilter='', editProj=null, justDone=new Set(), loaded=false;
+let db=null, items=[], projects=[], filter='전체', editing=null, pending=null, open=new Set(), focusId=null, pendDel=null, pendPerm=null, uid=null, ME='', isAdmin=false, members=[], pitems=[], tab='shared', inited=false, editTask=null, mailEdit=null, projFilter='', editProj=null, justDone=new Set(), pendFinal=null;
 const $=id=>document.getElementById(id);
 try{$('who').value=localStorage.getItem('todo-name')||''}catch(e){}
 const pad=n=>String(n).padStart(2,'0');
@@ -473,7 +314,7 @@ function whoSel(val){
 }
 function subsEl(i){
   const box=document.createElement('div');box.className='subs';
-  const put=(sid,v,msg)=>db.doc(P(i)).update({subs:{[sid]:v}}).catch(()=>{alert2(msg||'저장하지 못했어요. 잠시 후 다시 시도해 주세요.');render()});
+  const put=(sid,v,msg)=>db.doc(P(i)).update({subs:{[sid]:v}}).catch(()=>{alert2(msg||'수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');render()});
   const sm=(t,title,fn,cls)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=title;b.className=cls||'del';b.onclick=fn;return b};
   const line=(key,v0,ok,save,cancel)=>{
     const d=subDraft[key]||(subDraft[key]={text:v0.text||'',who:v0.who||'',start:v0.start||'',end:v0.end||''});
@@ -501,7 +342,7 @@ function subsEl(i){
     if(on){const o=document.createElement('span');o.className='dt';o.textContent='✔ '+(v.doneBy||'')+' '+(v.doneAt||'').slice(5);rw.appendChild(o)}
     rw.append(sm('✎','하위 임무 수정',()=>{subEdit=k;subDel=null;render();focusSub(k)}));
     const x=sm(subDel===k?'정말 삭제':'×','하위 임무 삭제',()=>{
-      if(subDel===k){subDel=null;put(v.id,{del:true},'삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+      if(subDel===k){subDel=null;put(v.id,{del:true},'삭제하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
       else{subDel=k;render();setTimeout(()=>{if(subDel===k){subDel=null;render()}},4000)}
     });
     if(subDel===k)x.style.cssText='color:#e5383b;font-size:13px';
@@ -509,7 +350,7 @@ function subsEl(i){
   });
   if(subOpen.has(i.id)){
     const k=i.id+'/new';
-    box.appendChild(line(k,{},'추가',o=>{setFold(i.id,false);put(newSid(),{...o,done:false,ts:Date.now()},'등록하지 못했어요. 잠시 후 다시 시도해 주세요.');render();focusSub(k)},()=>{subOpen.delete(i.id);render()}));
+    box.appendChild(line(k,{},'추가',o=>{setFold(i.id,false);put(newSid(),{...o,done:false,ts:Date.now()},'등록하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');render();focusSub(k)},()=>{subOpen.delete(i.id);render()}));
   }else if(!i.done)box.appendChild(sm('＋ 하위 임무','하위 임무 추가',()=>{subOpen.add(i.id);render();focusSub(i.id+'/new')},'lnk'));
   return box;
 }
@@ -521,28 +362,36 @@ const fuDays=v=>v.days===''||v.days==null?'':'발생 후 '+v.days+'일 이내';
 // 조건이 생길 것으로 보는 날(선택). 지나도록 대기 중이면 지연으로 표시
 const fuLate=v=>v.st==='wait'&&!!v.exp&&v.exp<ds(new Date());
 function expEl(v){const q=document.createElement('span'),l=fuLate(v);q.className='dt'+(l?' late':'');q.textContent=(l?'⚠ 예상일 지남 ':'예상일 ')+v.exp.slice(5);q.title='예상일 '+v.exp;return q}
-const fuPath=(i,v)=>'tasks/fu-'+v.id;
-const putFu=(i,fid,v)=>db.doc(P(i)).update({fups:{[fid]:v}}).catch(()=>{alert2('저장 권한이 없어요.');render()});
+const putFu=(i,fid,v)=>db.doc(P(i)).update({fups:{[fid]:v}}).catch(()=>{alert2('저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');render()});
 async function fireFu(i,v,btn){
   btn.disabled=true;
   try{
-    const ref=db.doc(fuPath(i,v)),old=await ref.get(),who=v.who||i.who;
-    const due=v.days===''||v.days==null?'':ds(addDays(new Date(),+v.days));
-    // 두 사람이 함께 눌러도 할 일은 하나만 생기도록 정해진 id를 씀
-    if(!old.exists||old.data().deleted)await ref.set({scope:i._pri?'personal':'shared',owner_member_id:i._pri?(ME_ID||null):null,imp:!!i.imp,who,team:[who],by:i.by||ME,projectCode:i.projectCode||'',text:v.text,repeat:'none',due,done:false,doneAt:'',log:[],ts:Date.now(),from:{id:i.id,text:i.text,cond:v.cond}});
-    await db.doc(P(i)).update({fups:{[v.id]:{st:'fired',at:ds(new Date()),by:ME}}});
-    alert2('✔ 할 일로 등록했어요: '+v.text+(due?' (기한 '+due+')':''));
-  }catch(e){btn.disabled=false;alert2('발생 처리를 하지 못했어요. 권한을 확인하고 다시 눌러 주세요.')}
+    const now=await db.doc(P(i)).get(),fv=now.exists&&now.data().fups[v.id];
+    if(!fv||fv.del||fv.st!=='wait'){load('tasks').catch(()=>{});alert2('다른 사람이 이미 처리한 후속 업무예요.');return}
+    const id=await fuId(v.id),who=fv.who||i.who;
+    const due=fv.days===''||fv.days==null?'':ds(addDays(new Date(),+fv.days));
+    // 두 사람이 함께 눌러도 할 일은 하나만 생기도록 정해진 UUID를 씀. 휴지통에 있으면 되살림
+    const t={imp:!!i.imp,who,team:[who],by:i.by||ME,projectCode:i.projectCode||'',text:fv.text,repeat:'none',due,done:false,doneAt:'',log:[],ts:Date.now(),from:{id:i.id,text:i.text,cond:fv.cond}};
+    if(!await insertTask(id,t,i._pri))await patchTask(id,c=>c.deleted?{...t,deleted:false,deletedAt:0,deletedBy:''}:null);
+    await patchTask(i.id,c=>c.fups[v.id]&&c.fups[v.id].st==='wait'?{fups:{[v.id]:{st:'fired',at:ds(new Date()),by:ME}}}:null);
+    alert2('✔ 할 일로 등록했어요: '+fv.text+(due?' (기한 '+due+')':''));
+  }catch(e){btn.disabled=false;alert2('발생 처리를 하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.')}
 }
 async function unfire(i,v){
   try{
-    const ref=db.doc(fuPath(i,v)),t=await ref.get();
-    if(v.st==='fired'&&t.exists&&!t.data().deleted){
-      if(t.data().done){alert2('이미 완료한 후속 업무라 대기로 되돌릴 수 없어요.');return}
-      await ref.update({deleted:true,deletedAt:Date.now(),deletedBy:ME});
+    if(v.st==='fired'){
+      let id=await fuId(v.id),t=await db.doc('tasks/'+id).get();
+      if(!t.exists){ // 이전 버전이 다른 id로 만든 할 일
+        const o=[...items,...pitems].filter(x=>!x.deleted&&x.from&&x.from.id===i.id&&x.from.cond===v.cond&&x.text===v.text);
+        if(o.length===1){id=o[0].id;t=await db.doc('tasks/'+id).get()}
+      }
+      if(t.exists&&!t.data().deleted){
+        if(t.data().done){alert2('이미 완료한 후속 업무라 대기로 되돌릴 수 없어요.');return}
+        await db.doc('tasks/'+id).update({deleted:true,deletedAt:Date.now(),deletedBy:ME});
+      }
     }
     await db.doc(P(i)).update({fups:{[v.id]:{st:'wait',at:'',by:''}}});
-  }catch(e){alert2('되돌리지 못했어요. 권한을 확인해 주세요.')}
+  }catch(e){alert2('되돌리지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
 }
 function fuBtns(i,v){
   const mk=(t,title,fn,c)=>{const b=document.createElement('button');b.type='button';b.className='fbt'+(c||'');b.textContent=t;b.title=title;b.onclick=()=>fn(b);return b};
@@ -634,6 +483,7 @@ function goMain(id){
   if(m.deleted){alert2('메인 임무가 휴지통에 있어요. 아래 휴지통에서 복원할 수 있어요.');return}
   const find=()=>[...document.querySelectorAll('#groups li')].find(l=>l.dataset.id===id);
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  const pk='p:'+gKey(m,pByCode());if(folded.has(pk)){setFold(pk,false);render()}
   if(tab==='proj'){tab=m._pri?'mine':'shared';renderTabs();render()}
   if(!find()&&(m.done||(m.repeat||'none')!=='none'||mineOnlyF(m))&&!$('incdone').checked){$('incdone').checked=true;render()}
   if(!find()){
@@ -649,6 +499,7 @@ function goMain(id){
 let flashId=null;
 function goBtn(id,text,key){const b=document.createElement('button');b.type='button';b.className='golink';b.textContent=text;b.title='메인 임무로 이동 (다시 누르면 접기)';b.dataset.key=key;b.onclick=()=>goToggle(id,key);return b}
 const gKey=(i,map)=>i.projectCode&&map[i.projectCode]?pLabel(map[i.projectCode]):(i._pri?'🔒 개인 일정':(i.project||'기타'));
+const byProj=(a,b)=>a==='기타'?1:b==='기타'?-1:a.localeCompare(b,'ko');
 const fuOpen=new Set(); // 후속 대기를 펼친 프로젝트
 // 지금 탭·사람·프로젝트 필터에 맞는 대기 중 후속 업무 [메인, 후속]
 function fuRows(){
@@ -725,10 +576,10 @@ function itemEl(i,today){
     if(cb.checked&&!ready&&(sbLeft||(multi&&doneCount<tm0.length))&&pendFinal!==i.id){cb.checked=false;pendFinal=i.id;alert2((sbLeft?'아직 하위 임무 '+sbLeft+'개가 완료되지 않았어요. 그래도 ':'아직 '+(tm0.length-doneCount)+'명이 완료하지 않았어요. 그래도 최종 ')+'완료하려면 한 번 더 눌러 주세요.');setTimeout(()=>{if(pendFinal===i.id)pendFinal=null},6000);return}
     pendFinal=null;
     if(cb.checked){open.add(i.id);focusId=i.id;justDone.add(i.id)}else justDone.delete(i.id);
-    const ref=db.doc(P(i));
+    const ref=db.doc(P(i)),on=cb.checked;
     const p=rep==='none'?ref.update({done:cb.checked,doneAt:cb.checked?today:''})
-      :ref.update({log:(cb.checked?[...log.filter(k=>k!==cur),cur]:log.filter(k=>k!==cur)).slice(-60)});
-    p.catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+      :ref.update(c=>({log:on?[...c.log.filter(k=>k!==cur),cur]:c.log.filter(k=>k!==cur)}));
+    p.catch(()=>alert2('수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
   };
   const mid=document.createElement('div');mid.className='mid';
   const t=document.createElement('div');t.className='t';t.textContent=i.text;mid.appendChild(t);
@@ -759,7 +610,7 @@ function itemEl(i,today){
   }
   const w=document.createElement('span');w.className='who';w.textContent=i._pri?'🔒 나만 보기':(i.team&&i.team.length>1?'👥 '+i.team[0]+' 외 '+(i.team.length-1)+'명':'👤 '+i.who);w.title=(i.team&&i.team.length>1)?i.team.join(', '):'';
   const sb=document.createElement('button');sb.className='star'+(i.imp?' on':'');sb.textContent=i.imp?'★':'☆';sb.title=i.imp?'중요 해제':'중요로 표시';
-  sb.onclick=()=>db.doc(P(i)).update({imp:!i.imp}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+  sb.onclick=()=>db.doc(P(i)).update({imp:!i.imp}).catch(()=>alert2('수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
   li.append(cb,sb,mid,w);
   if(rep!=='none'){const r=document.createElement('span');r.className='rb';r.textContent=rl(rep);li.appendChild(r)}
   else if(i.due&&!checked){const dt=document.createElement('span');dt.className='dt';dt.textContent=(over?'⚠ 기한 지남 ':'~ ')+i.due;li.appendChild(dt)}
@@ -776,7 +627,7 @@ function itemEl(i,today){
       const mb2=mkChk('내 완료',myDone,false,()=>doMine());
       const doMine=()=>{
         if(!myDone){open.add(i.id);focusId=i.id;justDone.add(i.id)}
-        db.doc(P(i)).update({doneBy:{[ME]:myDone?'':ds(new Date())}}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+        db.doc(P(i)).update({doneBy:{[ME]:myDone?'':ds(new Date())}}).catch(()=>alert2('수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
       };
       li.appendChild(mb2);
     }
@@ -800,7 +651,7 @@ function itemEl(i,today){
     r.textContent=c.by+' · '+pad(dd.getMonth()+1)+'-'+pad(dd.getDate())+' '+pad(dd.getHours())+':'+pad(dd.getMinutes())+(c.k==='e'?' · ✎수정':'')+(c.done?' · ✔완료':'')+'\n'+c.text;
     if(isAdmin||c.by===ME){
       const x=document.createElement('button');x.className='del';x.textContent='×';x.title=c.k==='e'?'이 이력 삭제':'이 코멘트 삭제';x.style.cssText='float:right;font-size:15px;padding:0 4px';
-      x.onclick=()=>{const f=c.k==='e'?'edits':'comments';db.doc(P(i)).update({[f]:(i[f]||[]).filter(a=>!(a.ts===c.ts&&a.by===c.by))}).catch(()=>alert2('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'))};
+      x.onclick=()=>{const f=c.k==='e'?'edits':'comments';db.doc(P(i)).update(q=>({[f]:q[f].filter(a=>!(a.ts===c.ts&&a.by===c.by))})).catch(()=>alert2('삭제하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'))};
       r.prepend(x);
     }
     return r;
@@ -812,7 +663,7 @@ function itemEl(i,today){
     if(dl.length){
       const bc=document.createElement('button');bc.textContent='✎ 수정 이력 '+dl.length+'개 모두 지우기';
       bc.style.cssText='background:var(--gray);color:var(--text);font-size:12px;padding:4px 10px;justify-self:start';
-      bc.onclick=()=>db.doc(P(i)).update({edits:eds.filter(e=>!(isAdmin||e.by===ME))}).catch(()=>alert2('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+      bc.onclick=()=>db.doc(P(i)).update(q=>({edits:q.edits.filter(e=>!((isAdmin||e.by===ME)&&eds.some(x=>x.ts===e.ts&&x.by===e.by)))})).catch(()=>alert2('삭제하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
       box.appendChild(bc);
     }
     li.appendChild(box);
@@ -827,8 +678,8 @@ function itemEl(i,today){
       const text=inp.value.trim(),by=$('who').value.trim();
       if(!text)return;
       if(!by){alert2("위쪽 '내 이름'을 먼저 입력해 주세요.");return}
-      inp.value='';
-      db.doc(P(i)).update({comments:[...cms,{by,text,ts:Date.now(),done:checked}].slice(-50)}).then(()=>{focusId=i.id}).catch(()=>{const c=$('cin-'+i.id);if(c&&!c.value)c.value=text;alert2('코멘트를 등록하지 못했어요. 잠시 후 다시 시도해 주세요.')});
+      inp.value='';const cm={by,text,ts:Date.now(),done:checked};
+      db.doc(P(i)).update(q=>({comments:[...q.comments,cm]})).then(()=>{focusId=i.id}).catch(()=>{const c=$('cin-'+i.id);if(c&&!c.value)c.value=text;alert2('코멘트 등록하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')});
     };
     inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)post()});
     const bt=document.createElement('button');bt.textContent='등록';bt.onclick=post;
@@ -875,8 +726,8 @@ function itemEl(i,today){
       }
       if(!ch.length){editTask=null;render();return}
       const now=Date.now();
-      up.modifiedAt=now;up.edits=[...(i.edits||[]),{by:$('who').value.trim(),ts:now,text:ch.join('\n')}].slice(-50);
-      db.doc(P(i)).update(up).then(()=>{editTask=null;$('msg').textContent='';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render()}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+      const ed={by:$('who').value.trim(),ts:now,text:ch.join('\n')};
+      db.doc(P(i)).update(q=>({...up,edits:[...q.edits,ed]})).then(()=>{editTask=null;$('msg').textContent='';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render()}).catch(()=>alert2('수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
     };
     const cn=document.createElement('button');cn.textContent='취소';cn.style.background='var(--gray)';cn.style.color='var(--text)';
     cn.onclick=()=>{editTask=null;render()};
@@ -888,7 +739,7 @@ function itemEl(i,today){
     const q=document.createElement('div');q.className='cmi';q.textContent='이 임무를 휴지통으로 보낼까요? 휴지통에서 복원할 수 있어요.';
     const rw=document.createElement('div');rw.className='row';
     const y=document.createElement('button');y.textContent='삭제';y.style.background='#e5383b';y.style.color='#fff';
-    y.onclick=()=>{db.doc(P(i)).update({deleted:true,deletedAt:Date.now(),deletedBy:$('who').value.trim()}).then(()=>{pendDel=null;render()}).catch(()=>alert2('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'))};
+    y.onclick=()=>{db.doc(P(i)).update({deleted:true,deletedAt:Date.now(),deletedBy:$('who').value.trim()}).then(()=>{pendDel=null;render()}).catch(()=>alert2('삭제하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'))};
     const no=document.createElement('button');no.textContent='취소';no.style.background='var(--gray)';no.style.color='var(--text)';
     no.onclick=()=>{pendDel=null;render()};
     rw.append(y,no);cf.append(q,rw);li.appendChild(cf);
@@ -916,12 +767,12 @@ function renderProjects(){
         const nm=inp.value.trim();
         if(!nm){alert2('프로젝트 이름을 입력해 주세요.');return}
         if(projects.some(q=>q.code!==p.code&&q.name===nm)){alert2('같은 이름의 프로젝트가 이미 있어요.');return}
-        db.doc('projects/'+p.code).update({name:nm}).then(()=>{editing=null;$('msg').textContent='';render()}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+        db.doc('projects/'+p.code).update({name:nm}).then(()=>{editing=null;$('msg').textContent='';render()}).catch(()=>alert2('수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
       },'go'),mk('취소',()=>{editing=null;render()}));
     }else if(pending===p.code){
       const n=items.filter(i=>i.projectCode===p.code).length;
       l.textContent=pLabel(p)+' 삭제할까요?'+(n?' (할 일 '+n+'개는 기타로 이동)':'');
-      s.append(l,mk('삭제',()=>{db.doc('projects/'+p.code).delete().then(()=>{pending=null;render()}).catch(()=>alert2('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'))},'go'),mk('취소',()=>{pending=null;render()}));
+      s.append(l,mk('삭제',()=>{bulkProject(p.code,'').then(()=>db.doc('projects/'+p.code).delete()).then(()=>load('tasks')).then(()=>{pending=null;render()}).catch(()=>alert2('삭제하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'))},'go'),mk('취소',()=>{pending=null;render()}));
     }else{
       s.append(l,mk('✎',()=>{pending=null;editing=p.code;render()}),mk('×',()=>{editing=null;pending=p.code;render()}));
     }
@@ -931,7 +782,7 @@ function renderProjects(){
 }
 
 const P=i=>'tasks/'+i.id;
-const APP_URL='https://dandanhwang.github.io/design3-todo/';
+const APP_URL=location.origin+location.pathname;
 let mailOpen=null; // 메일 창을 펼친 할 일
 function mailEl(i,kind){
   const tm=i.team&&i.team.length?i.team:[i.who],mp=pByCode()[i.projectCode],to=[],miss=[];
@@ -981,22 +832,56 @@ function inPeriod(i){
 $('per').onchange=()=>{$('cust').hidden=$('per').value!=='custom';render()};
 $('pf').onchange=render;$('pt').onchange=render;$('odc').onchange=render;$('onlyimp').onchange=render;$('incdone').onchange=render;
 function mineOnlyF(i){const t=i.team||[];return !i.done&&!i._pri&&t.length>1&&t.includes(ME)&&!!(i.doneBy&&i.doneBy[ME])&&!(allReady(i)&&canFinal(i))}
+const doneOpen=new Set(); // 완료 보관함에서 펼친 프로젝트('p:'+이름)와 할 일(id)
+// 완료된 할 일의 자세한 내용 (보기 전용)
+function doneDetail(i,pj){
+  const box=document.createElement('div');box.className='ddet';
+  const sec=(h,lines)=>{
+    if(!lines.length)return;
+    const d=document.createElement('div'),b=document.createElement('b');b.textContent=h;d.appendChild(b);
+    lines.forEach(x=>{const l=document.createElement('div');l.className='cmi';l.textContent=x;d.appendChild(l)});box.appendChild(d);
+  };
+  const at=ts=>{const d=new Date(ts);return ts?ds(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes()):''};
+  const tm=i.team&&i.team.length?i.team:[i.who],dby=i.doneBy||{};
+  sec((i.imp?'⭐ ':'')+i.text,[
+    '프로젝트: '+pj,
+    '담당: '+(tm.length>1&&!i._pri?tm.map(n=>n+(dby[n]?' ✔ '+String(dby[n]).slice(5):' (개인 완료 안 함)')).join(', '):tm.join(', ')),
+    '등록: '+(i.by||'-')+(i.ts?' · '+at(i.ts):''),
+    '기한: '+(i.due||'없음')+' · 완료일: '+(i.done?i.doneAt||'-':'최종 완료 대기'),
+    ...(i.from?['메인 임무: '+(i.from.text||'')+' ('+(i.from.cond||'')+' 발생)']:[])
+  ]);
+  const sb=subsOf(i);
+  sec('하위 임무 '+sb.filter(v=>subDone(i,v)).length+'/'+sb.length+' 완료',sb.map(v=>(subDone(i,v)?'✔ ':'☐ ')+v.text+(v.who?' · 담당 '+v.who:'')+(subPeriod(v)?' · 📅 '+subPeriod(v):'')+(subDone(i,v)?' · '+(v.doneBy||'')+' '+(v.doneAt||'').slice(5)+' 완료':'')));
+  sec('후속 업무',fupsOf(i).map(v=>(v.st==='wait'?'⏳ 대기 · ':v.st==='fired'?'➡ 할 일로 등록됨 '+(v.at||'').slice(5)+' · ':'– 해당 없음 · ')+fuTxt(v)+(v.who?' · 담당 '+v.who:'')+(v.st==='wait'&&v.exp?' · 예상일 '+v.exp:'')));
+  const log=(h,a)=>sec(h+' '+a.length,[...a].sort((x,y)=>x.ts-y.ts).map(c=>c.by+' · '+at(c.ts)+'\n'+c.text));
+  log('💬 코멘트',i.comments||[]);log('✎ 수정 이력',i.edits||[]);
+  return box;
+}
 function renderDone(){
   const src=tab==='mine'?[...items.filter(i=>involves(i,ME)),...pitems]:items;
   const fl=tab==='mine'?'전체':filter,map=pByCode();
   const dn=src.filter(i=>!i.deleted&&(i.repeat||'none')==='none'&&(i.done||mineOnlyF(i))&&(fl==='전체'||involves(i,fl))&&(!projFilter||i.projectCode===projFilter)).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));
   $('dc').textContent=dn.length;
-  const box=$('dl');box.textContent='';
+  const box=$('dl'),af=document.activeElement&&document.activeElement.dataset.d;box.textContent='';
   if(!dn.length){const e=document.createElement('div');e.className='cmi';e.textContent='완료된 일이 아직 없어요.';box.appendChild(e);return}
-  dn.forEach(i=>{
-    const r=document.createElement('div');r.className='trow';
-    const tx=document.createElement('div');tx.className='mid';tx.style.whiteSpace='pre-wrap';
-    const pj=i.projectCode&&map[i.projectCode]?pLabel(map[i.projectCode]):(i._pri?'🔒 개인 일정':(i.project||'기타'));
-    const lc=(i.comments||[]).slice(-1)[0];
-    tx.textContent='['+pj+'] '+i.text+' · '+(i._pri?'🔒 나만 보기':'담당 '+(i.team&&i.team.length?i.team.join(', '):i.who))+' · '+(i.done?'✔ '+(i.doneAt||'완료'):'✔ 내 완료 (최종 완료 대기)')+(subsOf(i).length?' · 하위 임무 '+subsOf(i).filter(v=>subDone(i,v)).length+'/'+subsOf(i).length:'')+(waiting(i).length?' · ⏳ 후속 대기 '+waiting(i).length:'')+(lc?'\n💬 '+lc.by+': '+lc.text:'');
-    const bt=document.createElement('button');bt.textContent='↩ 되돌리기';
-    bt.onclick=()=>db.doc(P(i)).update(i.done?{done:false,doneAt:''}:{doneBy:{[ME]:''}}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
-    r.append(tx,bt);box.appendChild(r);
+  const grp={};dn.forEach(i=>{const k=gKey(i,map);(grp[k]=grp[k]||[]).push(i)});
+  const flip=(b,k,on)=>{b.type='button';b.dataset.d=k;b.title=on?'눌러서 닫기':'눌러서 펼치기';b.setAttribute('aria-expanded',on);b.onclick=()=>{on?doneOpen.delete(k):doneOpen.add(k);renderDone()}};
+  Object.keys(grp).sort(byProj).forEach(pj=>{
+    const gk='p:'+pj,gon=doneOpen.has(gk),hd=document.createElement('div'),gb=document.createElement('button'),n=document.createElement('small'),sub=document.createElement('div');
+    hd.className='dgrp';gb.className='ptg';gb.textContent='📁 '+pj;n.textContent=grp[pj].length+'개';flip(gb,gk,gon);hd.append(gb,n);box.appendChild(hd);
+    if(af===gk)gb.focus({preventScroll:true});
+    if(!gon)return;
+    sub.className='dsub';box.appendChild(sub);
+    grp[pj].forEach(i=>{
+      const r=document.createElement('div');r.className='trow';
+      const tx=document.createElement('button'),on=doneOpen.has(i.id);tx.className='mid dtg';flip(tx,i.id,on);
+      const lc=(i.comments||[]).slice(-1)[0];
+      tx.textContent=i.text+' · '+(i._pri?'🔒 나만 보기':'담당 '+(i.team&&i.team.length?i.team.join(', '):i.who))+' · '+(i.done?'✔ '+(i.doneAt||'완료'):'✔ 내 완료 (최종 완료 대기)')+(subsOf(i).length?' · 하위 임무 '+subsOf(i).filter(v=>subDone(i,v)).length+'/'+subsOf(i).length:'')+(waiting(i).length?' · ⏳ 후속 대기 '+waiting(i).length:'')+(lc?'\n💬 '+lc.by+': '+lc.text:'');
+      const bt=document.createElement('button');bt.textContent='↩ 되돌리기';
+      bt.onclick=()=>db.doc(P(i)).update(i.done?{done:false,doneAt:''}:{doneBy:{[ME]:''}}).catch(()=>alert2('수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
+      r.append(tx,bt);sub.appendChild(r);if(on)sub.appendChild(doneDetail(i,pj));
+      if(af===i.id)tx.focus({preventScroll:true});
+    });
   });
 }
 function fixAlias(){
@@ -1010,13 +895,10 @@ async function changeCode(p,nc,up){
   try{
     const old=p.code,prev=[...(p.prev||[]),old];
     await db.doc('projects/'+nc).set({...p,...up,code:nc,prev});
-    const jobs=[];
-    items.filter(i=>i.projectCode===old).forEach(i=>jobs.push(db.doc('tasks/'+i.id).update({projectCode:nc})));
-    pitems.filter(i=>i.projectCode===old).forEach(i=>jobs.push(db.doc(P(i)).update({projectCode:nc})));
-    await Promise.all(jobs);
-    await db.doc('projects/'+old).delete();
+    await bulkProject(old,nc);
+    await db.doc('projects/'+old).delete();await load('tasks');
     editProj=null;alert2('✔ 프로젝트 코드를 '+old+' → '+nc+' 로 바꿨어요.');if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render();
-  }catch(e){alert2('코드 변경에 실패했어요. 잠시 후 다시 시도해 주세요.')}
+  }catch(e){alert2('코드 변경을 마치지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
 }
 function fillPfs(){
   const s=$('pfs'),v=projFilter;s.textContent='';
@@ -1084,7 +966,7 @@ function renderProjView(){
           if(projects.some(q=>q.code===nc)){alert2('이미 등록된 코드예요: '+nc);return}
           changeCode(p,nc,up);return;
         }
-        db.doc('projects/'+p.code).update(up).then(()=>{editProj=null;alert2('✔ 저장했어요.');if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render()}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+        db.doc('projects/'+p.code).update(up).then(()=>{editProj=null;alert2('✔ 저장했어요.');if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render()}).catch(()=>alert2('수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
       }),bt('취소',()=>{editProj=null;render()},true));
       c.append(f1,f2,f3);setTimeout(()=>nI.focus(),0);
     }
@@ -1112,13 +994,14 @@ const myNames=()=>members.filter(m=>m.uid&&m.uid===uid);
 function keepLogin(){try{localStorage.setItem('todo-out',signedOut?'1':'');localStorage.setItem('todo-as',asId)}catch(e){}}
 function signIn(id){
   asId=id;signedOut=false;inited=false;armed='';keepLogin();
+  if($('toast'))$('toast').hidden=true; // 들어왔으면 지난 안내는 지움
   setSel([]);$('lnew').value='';$('lnewe').value='';
   resolveMe();renderMembers();renderTabs();render();
 }
 function signOut(){
   signedOut=true;armed='';keepLogin();
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-  open.clear();histOpen.clear();justDone.clear();subOpen.clear();for(const k in subDraft)delete subDraft[k];
+  open.clear();histOpen.clear();doneOpen.clear();justDone.clear();subOpen.clear();for(const k in subDraft)delete subDraft[k];
   mailOpen=editTask=pendDel=subEdit=subDel=null;projFilter='';tab='shared';
   $('what').value='';$('subf').textContent='';$('fuf').textContent='';$('vis').value='shared';$('vis').onchange();
   resolveMe();renderTabs();render();window.scrollTo(0,0);
@@ -1132,12 +1015,11 @@ async function enter(){
   const same=members.filter(x=>nk(x.name)===nk(name)),own=same.find(x=>x.uid===uid);
   if(own){signIn(own.id);return}
   const m=same.find(x=>!x.uid),taken=!m&&same[0],mine=myNames();
-  if(taken&&!isAdmin){alert2("'"+taken.name+"'은(는) 다른 계정이 이미 쓰고 있어요. 본인 이름이 맞다면 관리자에게 사용자 관리에서 연결 해제를 요청하고, 동명이인이면 이름을 다르게 써 주세요.");return}
   const key=nk(name);
   if((taken||mine.length)&&armed!==key){
     armed=key;setTimeout(()=>{if(armed===key)armed=''},8000);
-    alert2(taken?"'"+taken.name+"'은(는) 다른 계정이 쓰고 있어요. 관리자 권한으로 그 연결을 끊고 들어가려면 시작을 한 번 더 눌러 주세요."
-      :"이 계정은 이미 '"+mine.map(x=>x.name).join(', ')+"' 이름을 쓰고 있어요. '"+name+"'(으)로도 들어가려면 시작을 한 번 더 눌러 주세요.");
+    alert2(taken?"'"+taken.name+"'은(는) 다른 브라우저에서 쓰고 있어요. 본인이 맞으면 시작을 한 번 더 눌러 이 브라우저로 옮겨 주세요. 쓰던 쪽은 시작 화면으로 돌아가요. 동명이인이면 이름을 다르게 써 주세요."
+      :"이 브라우저는 이미 '"+mine.map(x=>x.name).join(', ')+"' 이름을 쓰고 있어요. '"+name+"'(으)로도 들어가려면 시작을 한 번 더 눌러 주세요.");
     return;
   }
   armed='';$('lnewb').disabled=true;
@@ -1149,10 +1031,12 @@ async function enter(){
 async function claim(m,email,from){
   if(!db)return;
   try{
-    const ref=db.doc('members/'+m.id),snap=await ref.get();
-    if(snap.exists&&(snap.data().uid||'')!==(from||'')){alert2('이미 다른 사람이 선택한 이름이에요.');return}
-    await ref.update(email?{uid,email}:{uid});$('msg').textContent='';return m.id;
-  }catch(e){alert2('선택하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+    // 그 사이 다른 사람이 가져갔으면 0행이 돌아옴
+    const raw=from||(cache.members.get(m.id)||{}).uid;
+    const rows=await exec(x=>{const q=sb.from('members').update(x).eq('id',m.id);return (raw==null?q.is('uid',null):q.eq('uid',raw)).select('*')},email?{uid,email}:{uid});
+    if(!rows.length){load('members').catch(()=>{});alert2('방금 다른 사람이 선택한 이름이에요. 다시 확인해 주세요.');return}
+    put('members',rows[0]);flush();return m.id;
+  }catch(e){alert2('들어가지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
 }
 async function addMember(name,mine,email){
   name=(name||'').trim();
@@ -1160,8 +1044,8 @@ async function addMember(name,mine,email){
   email=(email||'').trim();
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert2('이메일 형식을 확인해 주세요.');return}
   if(members.some(x=>x.name===name)){alert2('이미 있는 이름이에요.');return}
-  try{const ref=await db.collection('members').add({name,email,uid:mine?uid:'',ts:Date.now()});$('msg').textContent='';return ref.id}
-  catch(e){alert2('사용자 등록에 실패했어요. 잠시 후 다시 시도해 주세요.')}
+  try{const id=uuid4();await db.doc('members/'+id).set({id,name,email,uid:mine?uid:'',ts:Date.now()});flush();return id}
+  catch(e){if(e.code==='23505')load('members').catch(()=>{});alert2(e.code==='23505'?'이미 있는 이름이에요. 다시 눌러 주세요.':'사용자를 등록하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
 }
 let projEdit=null;
 function fillPm(){
@@ -1198,7 +1082,7 @@ function renderMembers(){
       sv.onclick=()=>{
         const v=inp.value.trim();
         if(v&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){alert2('이메일 형식을 확인해 주세요.');return}
-        db.doc('members/'+m.id).update({email:v}).then(()=>{mailEdit=null;$('msg').textContent='';renderMembers()}).catch(()=>alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+        db.doc('members/'+m.id).update({email:v}).then(()=>{mailEdit=null;$('msg').textContent='';renderMembers()}).catch(()=>alert2('수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
       };
       const cn=document.createElement('button');cn.textContent='취소';cn.onclick=()=>{mailEdit=null;renderMembers()};
       s.append(inp,sv,cn);setTimeout(()=>inp.focus(),0);
@@ -1208,33 +1092,33 @@ function renderMembers(){
     }
     if(isAdmin){
       const b=document.createElement('button');b.textContent=m.uid?'연결 해제':'삭제';
-      b.onclick=()=>{(m.uid?db.doc('members/'+m.id).update({uid:''}):db.doc('members/'+m.id).delete()).catch(()=>alert2('처리하지 못했어요. 잠시 후 다시 시도해 주세요.'))};
+      b.onclick=async()=>{
+        try{
+          if(m.uid){await db.doc('members/'+m.id).update({uid:''});return}
+          // 이름을 지우면 개인 일정이 함께 지워질 수 있어 먼저 확인
+          const c=await sb.from('tasks').select('id',{count:'exact',head:true}).eq('owner_member_id',m.id);if(c.error)throw c.error;
+          if(c.count){alert2("'"+m.name+"'님의 개인 일정 "+c.count+'개가 있어 삭제하지 않았어요.');return}
+          await db.doc('members/'+m.id).delete();
+        }catch(e){alert2('처리하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
+      };
       s.appendChild(b);
     }
     ul.appendChild(s);
   });
 }
-let psubFor=null,psub=null;
-function ensurePersonalSub(){
-  if(!ME_ID||psubFor===ME_ID)return;
-  psubFor=ME_ID;
-  if(psub&&psub.unsubscribe){try{psub.unsubscribe()}catch(e){}}
-  psub=db.collection('tasks').where('scope','eq','personal').where('owner_member_id','eq',ME_ID).orderBy('ts','desc').onSnapshot(s=>{pitems=s.docs.map(d=>({id:d.id,_pri:true,...d.data()}));fixAlias();render()},()=>{});
-}
 function resolveMe(){
+  if(!loadedM)return;
   const my=myNames(),m=signedOut?null:my.find(x=>x.id===asId)||my[0];
+  const nid=m?m.id:'';isAdmin=!!(m&&m.is_admin);
+  if(nid!==meId){meId=nid;pitems=[];for(const [k,x] of cache.tasks)if(!visible('tasks',x))cache.tasks.delete(k);load('tasks').catch(()=>{})}
   $('ubar').hidden=!m;$('msg').hidden=!m;
   if(m){
     $('uname').textContent='👤 '+m.name;
-    ME=m.name;ME_ID=m.id;isAdmin=!!m.is_admin;$('who').value=ME;
+    ME=m.name;$('who').value=ME;
     if(!inited){inited=true;filter=ME}
     $('login').hidden=true;$('app').hidden=false;
-    ensurePersonalSub();
   }else{
-    ME='';ME_ID='';isAdmin=false;pitems=[];psubFor=null;
-    if(psub&&psub.unsubscribe){try{psub.unsubscribe()}catch(e){}}psub=null;
-    $('app').hidden=true;$('login').hidden=false;renderLogin();
-    if(!signedOut&&!autoTried&&pname&&members.length){autoTried=true;const c=members.find(x=>!x.uid&&x.name===pname);if(c)claim(c)}
+    ME='';$('app').hidden=true;$('login').hidden=false;renderLogin();
   }
 }
 $('vis').onchange=()=>{const p=$('vis').value==='private';$('amulti').hidden=p;document.querySelectorAll('#subf .sfw').forEach(w=>{w.hidden=p});[...$('fuf').children].forEach(x=>{x._who.hidden=p})};
@@ -1255,12 +1139,12 @@ function renderTrash(){
     const pj=i.projectCode&&map[i.projectCode]?pLabel(map[i.projectCode]):(i.project||'기타');
     tx.textContent='['+pj+'] '+i.text+' · 담당 '+i.who+' · '+(i.deletedBy?i.deletedBy+'님이 ':'')+pad(dd.getMonth()+1)+'-'+pad(dd.getDate())+' 삭제';
     const bt=document.createElement('button');bt.textContent='복원';
-    bt.onclick=()=>db.doc(P(i)).update({deleted:false,deletedAt:0,deletedBy:''}).catch(()=>alert2('복원하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+    bt.onclick=()=>db.doc(P(i)).update({deleted:false,deletedAt:0,deletedBy:''}).catch(()=>alert2('복원하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
     const pm=document.createElement('button');pm.className='del';pm.style.fontSize='12px';
     pm.textContent=pendPerm===i.id?'정말 영구 삭제':'영구 삭제';
     if(pendPerm===i.id)pm.style.color='#e5383b';
     pm.onclick=()=>{
-      if(pendPerm===i.id){pendPerm=null;db.doc(P(i)).delete().catch(()=>alert2('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'))}
+      if(pendPerm===i.id){pendPerm=null;db.doc(P(i)).delete().catch(()=>alert2('삭제하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'))}
       else{pendPerm=i.id;renderTrash();setTimeout(()=>{if(pendPerm===i.id){pendPerm=null;renderTrash()}},4000)}
     };
     r.append(tx,bt,pm);box.appendChild(r);
@@ -1299,23 +1183,24 @@ function render(){
   if(ae2&&ae2.classList&&ae2.classList.contains('sin')&&(ae2.tagName==='SELECT'||ae2.type==='date'||ae2.value))return;
   const fk=ae2&&ae2.dataset?ae2.dataset.k:null;
   const box=$('groups');box.textContent='';let vis=0;
-  Object.keys(groups).sort((a,b)=>a==='기타'?1:b==='기타'?-1:a.localeCompare(b,'ko')).forEach(p=>{
-    const h=document.createElement('h2');const nm=document.createElement('span');nm.textContent='📁 '+p;h.appendChild(nm);
+  Object.keys(groups).sort(byProj).forEach(p=>{
+    const h=document.createElement('h2');const nm=document.createElement('button'),pk='p:'+p,shut=folded.has(pk);nm.type='button';nm.className='ptg';nm.textContent='📁 '+p;nm.dataset.p=pk;nm.title=shut?'눌러서 펼치기':'눌러서 접기';nm.setAttribute('aria-expanded',!shut);
+    nm.onclick=()=>{setFold(pk,!shut);render();const b=[...document.querySelectorAll('#groups .ptg')].find(x=>x.dataset.p===pk);if(b)b.focus({preventScroll:true})};h.appendChild(nm);
     const ul=document.createElement('ul');let done=0;
     const els=groups[p].map(i=>{const r=itemEl(i,today);r.id=i.id;return r});
     els.forEach(r=>{if(r.checked)done++});
     els.sort((a,b)=>(a.checked-b.checked)||((b.imp?1:0)-(a.imp?1:0))).filter(r=>$('incdone').checked||!r.checked||justDone.has(r.id)).forEach(r=>{ul.appendChild(r.li);vis++}); // 완료된 일은 아래로
     const sm=document.createElement('small');sm.textContent=els.length?done+' / '+els.length+' 완료':'';h.appendChild(sm);
-    box.append(h,ul);if(fg[p])box.appendChild(fuBox(p,fg[p]));
+    box.append(h,ul);if(shut){ul.style.display='none';return}if(fg[p])box.appendChild(fuBox(p,fg[p]));
   });
   renderTrash();renderDone();
   if(fk)focusSub(fk);
   if(focusId){const fi=$('cin-'+focusId);if(fi)fi.focus();focusId=null}
-  $('msg').textContent=!loaded?'불러오는 중…':(vis?'':(shown.length?'완료된 할 일뿐이에요. "✅ 완료 포함"을 켜거나 아래 완료 보관함을 확인하세요.':($('per').value==='all'?'등록된 할 일이 없어요.':'이 기간에 해당하는 할 일이 없어요.')));
+  $('msg').textContent=db?(vis?'':(shown.length?'완료된 할 일뿐이에요. "✅ 완료 포함"을 켜거나 아래 완료 보관함을 확인하세요.':($('per').value==='all'?'등록된 할 일이 없어요.':'이 기간에 해당하는 할 일이 없어요.'))):'';
 }
 
 $('padd').onclick=async()=>{
-  if(!db){alert2('저장 기능을 사용할 수 없어요.');return}
+  if(!db){alert2('아직 연결 중이에요. 잠시 후 다시 눌러 주세요.');return}
   const code=$('pc').value.trim().toUpperCase().replace(/\s+/g,'-'),name=$('pn').value.trim();
   if(!/^[A-Z0-9][A-Z0-9_.-]{0,19}$/.test(code)){alert2('코드는 영문·숫자와 - _ . 만 쓸 수 있고 20자 이하여야 해요. 한글은 프로젝트 이름 칸에 적어 주세요.');return}
   if(!name){alert2('프로젝트 이름을 입력해 주세요.');return}
@@ -1330,7 +1215,7 @@ $('padd').onclick=async()=>{
       if(projects.some(q=>q.code===code)){alert2('이미 등록된 코드예요: '+code);return}
       await changeCode(cur,code,up);resetProjForm();return;
     }
-    try{await db.doc('projects/'+projEdit).update(up);alert2('✔ 수정했어요: '+code);resetProjForm()}catch(e){alert2('저장하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+    try{await db.doc('projects/'+projEdit).update(up);alert2('✔ 수정했어요: '+code);resetProjForm()}catch(e){alert2('수정하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
     return;
   }
   if(projects.some(p=>p.name===name)){alert2('같은 이름의 프로젝트가 이미 있어요.');return}
@@ -1340,7 +1225,7 @@ $('padd').onclick=async()=>{
     await ref.set({code,name,...ex,ts:Date.now()});
     resetProjForm();alert2('✔ 프로젝트를 등록했어요: '+code);
     $('proj').value=code;
-  }catch(e){alert2('등록하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+  }catch(e){alert2('등록하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
 };
 $('rep').onchange=()=>{$('due').disabled=$('rep').value!=='none';if($('due').disabled)$('due').value='';document.querySelectorAll('#subf .sdt').forEach(l=>{l.hidden=$('due').disabled})};
 $('add').onclick=async()=>{
@@ -1348,39 +1233,233 @@ $('add').onclick=async()=>{
   if(!by||!text){alert2('이름과 할 일을 모두 입력해 주세요.');return}
   const priv=$('vis').value==='private';
   if(!projectCode&&!priv){alert2('프로젝트를 선택해 주세요. 없으면 위에서 먼저 등록하세요.');return}
-  if(!db){alert2('저장 기능을 사용할 수 없어요. 로그인 후 다시 열어 주세요.');return}
+  if(!db){alert2('아직 연결 중이에요. 잠시 후 다시 눌러 주세요.');return}
   const repeat=$('rep').value;
   if(repeat==='none'&&Object.values(formSubs(priv)).some(v=>badPeriod(v.start,v.end)))return;
   const ff=formFups(priv);if(!ff)return;
   try{localStorage.setItem('todo-name',by)}catch(e){}
   try{
-    const tk={scope:priv?'personal':'shared',owner_member_id:priv?(ME_ID||null):null,imp:$('imp').checked,who:priv?by:who,team:priv?[by]:(team.length?team:[by]),by,projectCode,text,repeat,due:repeat==='none'?($('due').value||''):'',done:false,doneAt:'',log:[],ts:Date.now()};
+    const tk={imp:$('imp').checked,who:priv?by:who,team:priv?[by]:(team.length?team:[by]),by,projectCode,text,repeat,due:repeat==='none'?($('due').value||''):'',done:false,doneAt:'',log:[],ts:Date.now()};
     const fs=formSubs(priv);if(Object.keys(fs).length)tk.subs=fs;
     if(Object.keys(ff).length)tk.fups=ff;
-    await db.collection('tasks').add(tk);
+    await insertTask(uuid4(),tk,priv);
     
-    $('what').value='';$('subf').textContent='';$('fuf').textContent='';$('due').value='';setSel([ME]);$('imp').checked=false;if(priv)tab='mine';renderTabs();render();$('msg').textContent='';
-  }catch(e){alert2('등록하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+    $('what').value='';$('subf').textContent='';$('fuf').textContent='';$('due').value='';setSel([ME]);$('imp').checked=false;setFold('p:'+gKey({...tk,_pri:priv},pByCode()),false);if(priv)tab='mine';renderTabs();render();$('msg').textContent='';
+  }catch(e){alert2('등록하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
 };
 $('what').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)$('add').click()});
 
-(async()=>{
-  try{
-    // 기기(브라우저) 고유 ID — 원본의 claude 계정 uid 자리를 대신해 '이름 선택(연결)'을 기억합니다.
-    uid=localStorage.getItem('todo-uid');
-    if(!uid){uid=(crypto.randomUUID?crypto.randomUUID():'u-'+Date.now()+'-'+Math.random().toString(36).slice(2));try{localStorage.setItem('todo-uid',uid)}catch(e){}}
-    if(!sb){loaded=true;alert2('저장소(Supabase)를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.');return}
-    db.collection('members').orderBy('ts','asc').onSnapshot(s=>{members=s.docs.map(d=>({id:d.id,...d.data()}));resolveMe();renderMembers();render()},()=>alert2('사용자 목록을 불러오지 못했어요.'));
-    db.collection('projects').orderBy('code','asc').onSnapshot(s=>{
-      projects=s.docs.map(d=>d.data());fixAlias();render();
-    },()=>alert2('프로젝트를 불러오지 못했어요.'));
-    db.collection('tasks').where('scope','eq','shared').orderBy('ts','desc').onSnapshot(s=>{
-      loaded=true;
-      items=s.docs.map(d=>({id:d.id,...d.data()}));fixAlias();render();
-    },()=>{loaded=true;alert2('목록을 불러오지 못했어요.')});
-  }catch(e){loaded=true;alert2('연결 오류가 발생했어요. 새로고침해 주세요.')}
-})();
-render();
+/* ===== Supabase 저장소 =====
+   Publishable 키는 브라우저에 공개되는 클라이언트 키라서 팀 기본값(SB_DEFAULT_KEY)으로 내장합니다.
+   초대 링크(#k=…)나 직접 입력한 키가 있으면 그것을 우선 쓰고, 이 브라우저(localStorage.todo-sbkey)에만 저장됩니다. */
+const SB_URL='https://gcuyevtxqvoqvhbyxxgk.supabase.co';
+const SB_DEFAULT_KEY='sb_publishable_MBjccTPeMLVbZTPEIRVULw_rub1YHZh';
+let sb=null,meId='',live=false,loadedM=false;
+const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const uuid4=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// 'fu-'+fid 로 항상 같은 UUID(v5)를 만듦: 누가 눌러도 같은 할 일
+async function fuId(fid){
+  const h=new Uint8Array(await crypto.subtle.digest('SHA-1',new TextEncoder().encode('fu-'+fid))).slice(0,16);
+  h[6]=h[6]&15|80;h[8]=h[8]&63|128;
+  const x=[...h].map(b=>b.toString(16).padStart(2,'0')).join('');
+  return x.slice(0,8)+'-'+x.slice(8,12)+'-'+x.slice(12,16)+'-'+x.slice(16,20)+'-'+x.slice(20);
+}
+// DB 컬럼 ↔ 화면에서 쓰는 이름
+const COL={
+  tasks:{text:'content',who:'who_name',by:'by_name',projectCode:'project_code',repeat:'repeat_kind',doneAt:'done_at',doneBy:'done_by',from:'from_task',modifiedAt:'modified_at',deletedAt:'deleted_at',deletedBy:'deleted_by'},
+  projects:{start:'start_date',end:'end_date'},members:{}
+};
+const PK={members:'id',projects:'code',tasks:'id'},MAPS=['done_by','subs','fups'];
+const js=(v,d)=>{if(typeof v==='string'){try{v=JSON.parse(v)}catch(e){return d}}return v==null?d:v};
+const day=v=>v?String(v).slice(0,10):'';
+function rowIn(t,r){
+  if(t==='members')return {...r,email:r.email||'',uid:r.uid||'',ts:+r.ts||0};
+  if(t==='projects')return {code:r.code,name:r.name||'',manager:r.manager||'',start:day(r.start_date),end:day(r.end_date),status:r.status||'',note:r.note||'',prev:js(r.prev,[]),ts:+r.ts||0};
+  return {id:r.id,_pri:r.scope==='personal',owner:r.owner_member_id,projectCode:r.project_code||'',text:r.content||'',who:r.who_name||'',team:js(r.team,[]),by:r.by_name||'',repeat:r.repeat_kind||'none',due:day(r.due),done:!!r.done,doneAt:day(r.done_at),doneBy:js(r.done_by,{}),subs:js(r.subs,{}),fups:js(r.fups,{}),from:js(r.from_task,null),log:js(r.log,[]),imp:!!r.imp,comments:js(r.comments,[]),edits:js(r.edits,[]),deleted:!!r.deleted,deletedAt:+r.deleted_at||0,deletedBy:r.deleted_by||'',ts:+r.ts||0};
+}
+const NULLABLE=['due','done_at','project_code','deleted_by','start_date','end_date','manager','note','email','uid'];
+function rowOut(t,o){
+  const out={};
+  for(const k in o){const c=COL[t][k]||k;out[c]=o[k]===''&&NULLABLE.includes(c)?null:o[k]}
+  return out;
+}
+// 비어 있는 값은 null로 저장. 컬럼이 NOT NULL이면 빈 문자열로 다시 시도
+async function exec(build,p){
+  for(;;){
+    const r=await build(p);if(!r.error)return r.data||[];
+    const m=r.error.code==='23502'&&/column "([^"]+)"/.exec(r.error.message||'');
+    if(!m||p[m[1]]!==null)throw r.error;
+    p={...p,[m[1]]:''};
+  }
+}
+// 맵은 항목·필드 단위로 합침: 다른 사람이 넣은 항목과 모르는 필드를 그대로 둠
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+function mergeMap(a,b){const o={...a};for(const k in b)o[k]=isObj(b[k])&&isObj(o[k])?mergeMap(o[k],b[k]):b[k];return o}
+// 최신 행을 읽어 합친 뒤, 그 사이 아무도 고치지 않았을 때만(modified_at 비교) 저장. 바뀌었으면 다시 읽어 합침.
+// patch는 객체 또는 (최신 할 일)=>객체. null을 돌려주면 저장하지 않음
+async function patchTask(id,patch){
+  let last;
+  for(let n=0;n<15;n++){
+    const r=await sb.from('tasks').select('*').eq('id',id).maybeSingle();
+    if(r.error)throw r.error;if(!r.data)throw new Error('없는 할 일');
+    const cur=rowIn('tasks',r.data),up=typeof patch==='function'?patch(cur):patch;
+    if(!up)return cur;
+    const old=r.data.modified_at,p=rowOut('tasks',up);
+    if(n&&old===last)throw new Error('저장이 거부됨');
+    MAPS.forEach(k=>{if(p[k])p[k]=mergeMap(js(r.data[k],{}),p[k])});
+    p.modified_at=Math.max(Date.now(),(+old||0)+1);
+    const rows=await exec(x=>{const q=sb.from('tasks').update(x).eq('id',id);return (old==null?q.is('modified_at',null):q.eq('modified_at',old)).select('*')},p);
+    if(rows.length){put('tasks',rows[0]);return rowIn('tasks',rows[0])}
+    last=old;await sleep(20+Math.random()*80*(n+1));
+  }
+  throw new Error('동시에 수정하는 사람이 많음');
+}
+const taskRow=(o,pri)=>({subs:{},fups:{},comments:[],edits:[],doneBy:{},from:null,imp:false,deleted:false,modifiedAt:Date.now(),...o,scope:pri?'personal':'shared',owner_member_id:pri?meId:null});
+// 같은 id가 이미 있으면 만들지 않고 false
+async function insertTask(id,o,pri){
+  const rows=await exec(x=>sb.from('tasks').upsert(x,{onConflict:'id',ignoreDuplicates:true}).select('*'),rowOut('tasks',{...taskRow(o,pri),id}));
+  if(rows.length)put('tasks',rows[0]);
+  return rows.length>0;
+}
+async function bulkProject(from,to){ // 다른 사람의 개인 일정과 휴지통까지 함께 바꿈
+  await exec(x=>sb.from('tasks').update(x).eq('project_code',from),{project_code:to||null,modified_at:Date.now()});
+}
+const store={
+  doc(path){
+    const at=path.indexOf('/'),t=path.slice(0,at),id=path.slice(at+1),k=PK[t];
+    return {
+      async get(){const r=await sb.from(t).select('*').eq(k,id).maybeSingle();if(r.error)throw r.error;return {exists:!!r.data,data:()=>rowIn(t,r.data)}},
+      async set(o){const rows=await exec(x=>sb.from(t).insert(x).select('*'),rowOut(t,o));if(rows[0])put(t,rows[0])},
+      async update(o){
+        if(t==='tasks')return patchTask(id,o);
+        const rows=await exec(x=>sb.from(t).update(x).eq(k,id).select('*'),rowOut(t,o));
+        if(!rows.length)throw new Error('저장이 거부됨');put(t,rows[0]);
+      },
+      async delete(){
+        const r=await sb.from(t).delete().eq(k,id).select(k);if(r.error)throw r.error;
+        if(!r.data.length&&(await this.get()).exists)throw new Error('삭제가 거부됨');
+        drop(t,id);
+      }
+    };
+  }
+};
+// 화면에 보이는 사본. touched: 읽는 동안 바뀐 행을 옛 값으로 되돌리지 않기 위한 순번
+const cache={members:new Map(),projects:new Map(),tasks:new Map()},touched={members:new Map(),projects:new Map(),tasks:new Map()};
+let gen=0;
+const touch=(t,id)=>touched[t].set(id,++gen),newer=(t,id,g)=>(touched[t].get(id)||0)>g;
+const visible=(t,r)=>t!=='tasks'||r.scope!=='personal'||(!!meId&&r.owner_member_id===meId);
+function put(t,r){touch(t,r[PK[t]]);if(visible(t,r))cache[t].set(r[PK[t]],r);else cache[t].delete(r[PK[t]]);emit(t)}
+function drop(t,id){touch(t,id);if(cache[t].delete(id))emit(t)}
+const dirty=new Set();
+function emit(t){if(!dirty.size)setTimeout(flush,0);dirty.add(t)}
+function flush(){
+  const d=new Set(dirty);dirty.clear();
+  const all=t=>[...cache[t].values()].map(r=>rowIn(t,r));
+  if(d.has('members')){members=all('members').sort((a,b)=>a.ts-b.ts);resolveMe();renderMembers()}
+  if(d.has('projects'))projects=all('projects').sort((a,b)=>a.code.localeCompare(b.code));
+  if(d.has('tasks')){const a=all('tasks').sort((x,y)=>y.ts-x.ts);items=a.filter(i=>!i._pri);pitems=a.filter(i=>i._pri&&i.owner===meId)}
+  if(d.has('projects')||d.has('tasks'))fixAlias();
+  render();
+}
+const scoped=q=>q.or('scope.is.null,scope.neq.personal'+(meId?',owner_member_id.eq.'+meId:''));
+const busy={},again={};
+async function load(t){
+  if(busy[t]){again[t]=true;return busy[t]}
+  busy[t]=(async()=>{
+    do{
+      again[t]=false;const g=gen,got=new Map(),who=meId;
+      for(let from=0;;from+=1000){
+        let q=sb.from(t).select('*');if(t==='tasks')q=scoped(q);
+        const r=await q.order(PK[t]).range(from,from+999);if(r.error)throw r.error;
+        r.data.forEach(x=>got.set(x[PK[t]],x));if(r.data.length<1000)break;
+      }
+      if(t==='tasks'&&who!==meId){again[t]=true;continue}
+      let ch=false;const c=cache[t];
+      for(const id of [...c.keys()])if(!got.has(id)&&!newer(t,id,g)){c.delete(id);ch=true}
+      got.forEach((r,id)=>{if(newer(t,id,g))return;if(JSON.stringify(c.get(id))!==JSON.stringify(r)){c.set(id,r);ch=true}});
+      if(ch||(t==='members'&&!loadedM)){if(t==='members')loadedM=true;emit(t)}
+    }while(again[t]);
+  })();
+  try{await busy[t]}finally{busy[t]=null}
+}
+const loadAll=()=>Promise.all(['members','projects','tasks'].map(load)).catch(()=>setLive(false));
+// 실시간 알림에는 큰 컬럼이 빠질 수 있어, 바뀐 행을 다시 읽어 옴
+const queue={members:new Set(),projects:new Set(),tasks:new Set()};let qT=null;
+function onChange(t,e){
+  const k=PK[t];
+  if(e.eventType==='DELETE'){if(e.old&&e.old[k]!=null)drop(t,e.old[k]);else load(t).catch(()=>{});return}
+  if(!e.new||e.new[k]==null){load(t).catch(()=>{});return}
+  if(e.new.scope&&!visible(t,e.new)){if(cache[t].has(e.new[k]))drop(t,e.new[k]);return}
+  queue[t].add(e.new[k]);if(!qT)qT=setTimeout(pull,40);
+}
+async function pull(){
+  qT=null;
+  for(const t in queue){
+    const ids=[...queue[t]].slice(0,80);if(!ids.length)continue;
+    ids.forEach(x=>queue[t].delete(x));const g=gen,k=PK[t];
+    let q=sb.from(t).select('*').in(k,ids);if(t==='tasks')q=scoped(q);
+    const r=await q;if(r.error){load(t).catch(()=>{});continue}
+    const m=new Map(r.data.map(x=>[x[k],x]));
+    ids.forEach(id=>{
+      if(newer(t,id,g)){queue[t].add(id);return}
+      if(m.has(id)){cache[t].set(id,m.get(id));emit(t)}else if(cache[t].delete(id))emit(t);
+    });
+  }
+  if(!qT&&Object.values(queue).some(s=>s.size))qT=setTimeout(pull,40);
+}
+function setLive(on){live=on;const e=$('live');e.textContent=on?'● 실시간':'○ 연결 중…';e.style.color=on?'#12a150':'var(--sub)';e.title=on?'다른 사람이 바꾼 내용이 바로 보여요':'실시간 연결을 다시 시도하고 있어요. 그동안에도 10초마다 새로 읽어 와요'}
+function subscribe(){
+  const ch=sb.channel('todo-app');
+  ['members','projects','tasks'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},e=>onChange(t,e)));
+  ch.subscribe(s=>{setLive(s==='SUBSCRIBED');if(live)loadAll()});
+  let tick=0;setInterval(()=>{if(document.visibilityState==='visible'&&(++tick%6===0||!live))loadAll()},10000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadAll()});
+  window.addEventListener('online',loadAll);
+}
+// 관리용 비밀 키(RLS를 무시하는 키)는 브라우저에서 쓰면 안 되므로 받지 않음
+function secretKey(k){
+  if(/^sb_secret_/.test(k))return true;
+  try{return JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='service_role'}catch(e){return false}
+}
+function askKey(msg){$('msg').hidden=true;$('login').hidden=$('app').hidden=true;$('setup').hidden=false;$('kmsg').textContent=msg||''}
+async function connect(key){
+  $('kmsg').textContent='';
+  if(!window.supabase){$('msg').textContent='Supabase 라이브러리를 불러오지 못했어요. 인터넷 연결이나 회사 방화벽(cdn.jsdelivr.net)을 확인하고 새로고침해 주세요.';return}
+  if(!key){askKey();return}
+  if(secretKey(key)){askKey('이 키는 관리용 비밀 키라서 쓸 수 없어요. Publishable 키를 넣어 주세요.');return}
+  sb=window.supabase.createClient(SB_URL,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  $('kgo').disabled=true;
+  const r=await sb.from('members').select('id').limit(1);
+  $('kgo').disabled=false;
+  if(r.error){
+    if(r.status===401||r.status===403){
+      if(key!==SB_DEFAULT_KEY){lsSet('todo-sbkey','');return connect(SB_DEFAULT_KEY)} // 저장된 키가 더 이상 맞지 않으면 기본 키로 다시
+      askKey('연결 키가 맞지 않거나 접근이 막혀 있어요. ('+r.error.message+')');return
+    }
+    $('setup').hidden=true;$('msg').hidden=false;$('msg').textContent='Supabase에 연결하지 못했어요. 5초 뒤 다시 시도합니다. ('+(r.error.message||r.status)+')';
+    setTimeout(()=>connect(key),5000);return;
+  }
+  lsSet('todo-sbkey',key);$('setup').hidden=true;db=store;setLive(false);
+  try{await load('members');await Promise.all([load('projects'),load('tasks')])}catch(e){alert2('목록을 불러오지 못했어요: '+(e.message||''))}
+  subscribe();
+}
+$('kgo').onclick=()=>connect($('kin').value.trim());
+$('kin').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)$('kgo').click()});
+$('invite').onclick=()=>{
+  const u=APP_URL+'#k='+encodeURIComponent(lsGet('todo-sbkey'));
+  const no=()=>{prompt('아래 링크를 복사해 팀원에게만 보내 주세요.',u)};
+  try{navigator.clipboard.writeText(u).then(()=>alert2('✔ 초대 링크를 복사했어요. 이 링크가 있으면 누구나 들어올 수 있으니 팀원에게만 보내 주세요.')).catch(no)}catch(e){no()}
+};
+uid=lsGet('todo-uid');if(!uid){uid=uuid4();lsSet('todo-uid',uid)}
+{
+  let k=lsGet('todo-sbkey')||SB_DEFAULT_KEY;const m=/[#&]k=([^&]+)/.exec(location.hash);
+  if(m){try{k=decodeURIComponent(m[1])}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
+  render();connect(k);
+}
 </script>
 </body>
 </html>
+<!--
+이 버전은 새 DB 컬럼이 필요하지 않습니다. 실행할 ALTER TABLE 문이 없습니다.
+-->
